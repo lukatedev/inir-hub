@@ -54,6 +54,12 @@ t("movedKey", () => {
     assert.equal(L.movedKey("F/x.md", "F", "G"), "G/x.md");
     assert.equal(L.movedKey("Fx/x.md", "F", "G"), "Fx/x.md");
 });
+t("isUnder", () => {
+    assert.ok(L.isUnder("A.md", "A.md"));
+    assert.ok(L.isUnder("F/x.md", "F"));
+    assert.ok(!L.isUnder("Fx/x.md", "F"));
+    assert.ok(!L.isUnder("A.md.bak", "A.md"));
+});
 t("trash", () => {
     const r = L.parseTrash("100/A.md\n300/F/B.md\nnonsense\n/x.md");
     assert.deepEqual(r.map(x => x.key), ["300/F/B.md", "100/A.md"]);

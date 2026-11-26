@@ -94,6 +94,9 @@ function ago(ms, now) {
     return { k: "date", n: 0 };
 }
 
+// A key of a map (pins, fonts) that belongs to a note or folder: the note itself, or anything in the folder.
+function isUnder(key, rel) { return key === rel || key.indexOf(rel + "/") === 0; }
+
 // A key of a map (pins, fonts) that moves with a note or folder: from "A.md" to "B.md", or folder "F" to "G".
 function movedKey(key, from, to) {
     if (key === from) return to;

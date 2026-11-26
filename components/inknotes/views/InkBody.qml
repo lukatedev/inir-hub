@@ -37,7 +37,10 @@ Item {
         pins: InkOptions.pins
         onCreated: rel => { root.select(rel); editor.editor.focusEditor(); }
         onRenamed: (from, to) => root.followMove(from, to)
-        onRemoved: rel => { if (root.current === rel || root.current.indexOf(rel + "/") === 0) root.clear(); }
+        onRemoved: rel => {
+            if (Logic.isUnder(root.current, rel)) root.clear();
+            InkOptions.forget(rel);
+        }
     }
     FileView {
         id: noteFile

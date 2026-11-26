@@ -35,6 +35,15 @@ Singleton {
         root.fonts = next;
         if (root.lastNote) root.lastNote = Logic.movedKey(root.lastNote, from, to);
     }
+    // A note or folder went to the trash: its pin and font go too, so a new note with its name starts clean. A note
+    // restored from the trash comes back unpinned, in the default font.
+    function forget(rel: string): void {
+        if (root.pins.some(k => Logic.isUnder(k, rel))) root.pins = root.pins.filter(k => !Logic.isUnder(k, rel));
+        if (!Object.keys(root.fonts).some(k => Logic.isUnder(k, rel))) return;
+        const next = {};
+        for (const k in root.fonts) if (!Logic.isUnder(k, rel)) next[k] = root.fonts[k];
+        root.fonts = next;
+    }
     function togglePin(rel: string): void {
         root.pins = root.pins.includes(rel) ? root.pins.filter(k => k !== rel) : root.pins.concat([rel]);
     }
