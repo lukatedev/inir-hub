@@ -67,6 +67,14 @@ const tests = {
         assert.equal(L.moveOutcome(false, 0, true), "failed");
         assert.equal(L.moveOutcome(false, 1, false), "failed");
     },
+    "listState says what the empty list means, and a folder that could not be read"() {
+        assert.equal(L.listState(false, false, 0, 0), "reading");
+        assert.equal(L.listState(false, true, 0, 0), "failed");
+        assert.equal(L.listState(true, true, 3, 0), "failed");
+        assert.equal(L.listState(true, false, 0, 0), "empty");
+        assert.equal(L.listState(true, false, 2, 0), "emptyFolder");
+        assert.equal(L.listState(true, true, 2, 2), "list");
+    },
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");

@@ -102,10 +102,22 @@ function moveOutcome(targetExisted, code, sourceLeft) {
     return code === 0 && !sourceLeft ? "ok" : "failed";
 }
 
+// What the list of presets shows when it has no rows to show: "reading", "failed" (the folder could not be read; the
+// pane offers to try again), "empty" (no presets at all) or "emptyFolder"; "list" when there are rows.
+function listState(loaded, failed, total, shown) {
+    if (shown > 0)
+        return "list";
+    if (failed)
+        return "failed";
+    if (!loaded)
+        return "reading";
+    return total === 0 ? "empty" : "emptyFolder";
+}
+
 function firstLine(text) {
     const lines = String(text).split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l !== ""; });
     return lines.length > 0 ? lines[0] : "";
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, firstLine };
+    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, firstLine };

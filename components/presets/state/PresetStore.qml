@@ -20,6 +20,8 @@ Item {
     property string selectedFolder: ""
     property bool busy: false
     property bool loaded: false
+    // The last read of the folder failed: the list says so and offers to try again.
+    property bool loadFailed: false
     property bool scanning: false
     property int skipped: 0
     property string message: ""
@@ -115,12 +117,14 @@ Item {
 
     // Reads the folder again. Not tied to busy: the caller decides.
     function reload(done: var): void {
+        root.loadFailed = false;
         root.run(["mkdir", "-p", "--", root.rootDir], () => root.run([
             "find", root.rootDir, "-mindepth", "1", "-maxdepth", "2", "-name", ".*", "-prune",
             "-o", "-type", "d", "-printf", "d\t%P\n",
             "-o", "-type", "f", "-name", "*" + Files.EXT, "-printf", "f\t%P\n"
         ], (code, text) => {
             if (code !== 0) {
+                root.loadFailed = true;
                 root.finish(false, Translation.tr("Could not read the presets folder."));
                 return;
             }

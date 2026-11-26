@@ -14,6 +14,7 @@ Rectangle {
     property string heading: ""
     property bool narrow: false
     readonly property var shown: root.store.presets.filter(p => root.store.selectedFolder === "" || p.folder === root.store.selectedFolder)
+    readonly property string listState: Files.listState(root.store.loaded, root.store.loadFailed, root.store.presets.length, root.shown.length)
     signal picked(string file)
     signal saveRequested()
     signal foldersRequested()
@@ -92,16 +93,28 @@ Rectangle {
                 }
                 MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: root.picked(row.modelData.file) }
             }
-            PrText {
+            ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - PrSkin.pad * 2
-                visible: list.count === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                color: PrSkin.muted
-                text: !root.store.loaded ? Translation.tr("Reading the presets folder…")
-                    : root.store.presets.length === 0 ? Translation.tr("No presets yet. Save current look stores how your desktop looks now.")
-                    : Translation.tr("No presets in this folder.")
+                visible: root.listState !== "list"
+                spacing: PrSkin.gap
+                PrText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: root.listState === "failed" ? PrSkin.danger : PrSkin.muted
+                    text: root.listState === "failed" ? Translation.tr("Could not read the presets folder.")
+                        : root.listState === "reading" ? Translation.tr("Reading the presets folder…")
+                        : root.listState === "empty" ? Translation.tr("No presets yet. Save current look stores how your desktop looks now.")
+                        : Translation.tr("No presets in this folder.")
+                }
+                PrButton {
+                    visible: root.listState === "failed"
+                    Layout.alignment: Qt.AlignHCenter
+                    label: Translation.tr("Try again"); symbol: "refresh"
+                    enabled: !root.store.busy
+                    onClicked: root.store.refresh()
+                }
             }
         }
     }
