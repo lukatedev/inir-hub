@@ -67,8 +67,12 @@ function indexOfMark(units, ch) {
     return -1;
 }
 
-function convert(line, target) {
+// A block marker the person typed as text ("### 1" before the shortcut ran, or pasted), which Qt writes escaped.
+var TYPED_MARK = /^(?:\\#{1,6}|\\[-*+]|\d{1,9}\\[.)]|\\\[ ?\\?\])(?: |$)/;
+
+function convert(line, target, typed) {
     var body = bodyOf(line);
+    if (typed && target !== "p") body = body.replace(TYPED_MARK, "");
     var checked = /^[-*+] \[[xX]\]/.test(strip(line));
     switch (target) {
     case "h1": return "# " + body;
@@ -90,11 +94,19 @@ function setBlock(md, kind) {
     var b = Math.max(a, indexOfMark(units, B));
     var sel = units.slice(a, b + 1);
     var target = TOGGLES[kind] && sel.every(function (u) { return unitKind(u) === kind; }) ? "p" : kind;
-    var lines = [];
-    sel.forEach(function (u) { if (u.t === "fence") lines.push.apply(lines, u.inner); else lines.push(u.line); });
-    var made = target === "code"
-        ? [{ t: "fence", inner: lines }]
-        : lines.map(function (l) { return { t: "line", line: convert(l, target), cont: false }; });
+    // Code holds text as it is and Markdown holds it escaped: text crossing between them is converted.
+    var made;
+    if (target === "code") {
+        var inner = [];
+        sel.forEach(function (u) { if (u.t === "fence") inner.push.apply(inner, u.inner); else inner.push(plainOf(bodyOf(u.line))); });
+        made = [{ t: "fence", inner: inner }];
+    } else {
+        made = [];
+        sel.forEach(function (u) {
+            var lines = u.t === "fence" ? u.inner.map(literalOf) : [u.line];
+            lines.forEach(function (l) { made.push({ t: "line", line: convert(l, target, u.t !== "fence"), cont: false }); });
+        });
+    }
     return join(units.slice(0, a).concat(made, units.slice(b + 1)));
 }
 
@@ -151,8 +163,8 @@ function wrapInline(md, kind, url) {
         return null;
     };
     if (kind === "code") {
-        var off = span(/`([^`]*)`/g, function (h) { return h[1]; });
-        return off !== null ? off : pre + "`" + A + mid.replace(/\*\*|~~|\*/g, "") + B + "`" + post;
+        var off = span(/`([^`]*)`/g, function (h) { return literalOf(h[1]); });
+        return off !== null ? off : pre + "`" + A + plainOf(mid).replace(/`/g, "") + B + "`" + post;
     }
     var moved = span(/\[([^\]]*)\]\(([^)]*)\)/g, function (h) { return url ? "[" + h[1] + "](" + url + ")" : h[1]; });
     if (moved !== null) return moved;
@@ -172,3 +184,85 @@ function shortcutOf(window, atStart) {
 
 // Text from the start of the block to the caret is exactly a code fence typed by hand.
 function fenceTyped(blockBefore) { return blockBefore === "```"; }
+
+// Markdown and Qt. Qt's writer escapes more than Markdown needs (every backslash, a leading "#", "<", "!"), also inside
+// code spans, which its reader (like Markdown) takes literally, so a backslash there doubled on every save. Its reader
+// drops raw HTML.
+// toEditor prepares a file for Qt and fromEditor turns what Qt writes back into the file, so typed text lands as typed
+// and a file saved again and again stays the same.
+var PUNCT = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+
+function runAt(s, i) { var n = 0; while (s[i + n] === "`") n++; return n; }
+function closeOf(s, from, n) {
+    for (var j = from; j < s.length; j += Math.max(1, runAt(s, j))) if (s[j] === "`" && runAt(s, j) === n) return j;
+    return -1;
+}
+// A line in pieces: the text outside code spans through text(), the content of each span through code().
+function mapLine(line, text, code) {
+    var out = "", rest = "", i = 0;
+    while (i < line.length) {
+        var c = line[i];
+        if (c === "\\") { rest += line.substr(i, 2); i += 2; continue; }
+        if (c !== "`") { rest += c; i++; continue; }
+        var n = runAt(line, i);
+        var end = closeOf(line, i + n, n);
+        if (end < 0) { rest += line.substr(i, n); i += n; continue; }
+        out += text(rest) + line.substr(i, n) + code(line.slice(i + n, end)) + line.substr(end, n);
+        rest = "";
+        i = end + n;
+    }
+    return out + text(rest);
+}
+// Every line outside fenced code through lead() and then mapLine. A closing fence is indented as its opening one.
+function mapText(md, lead, text, code) {
+    var fence = null;
+    return md.split("\n").map(function (line) {
+        var f = /^( {0,3})(`{3,}|~{3,})/.exec(line);
+        if (fence) {
+            if (!f || f[2][0] !== fence[2][0] || f[2].length < fence[2].length || !/^\s*[`~]+\s*$/.test(line)) return line;
+            var indent = fence[1];
+            fence = null;
+            return indent + line.replace(/^ */, "");
+        }
+        if (f) { fence = f; return line; }
+        return mapLine(lead(line), text, code);
+    }).join("\n");
+}
+function same(s) { return s; }
+
+// A file for Qt: "<" stays text, so no HTML is read and none is lost.
+function toEditor(md) {
+    return mapText(md, same,
+        function (s) { return s.replace(/\\[\s\S]|</g, function (m) { return m === "<" ? "\\<" : m; }); },
+        same);
+}
+
+// What Qt writes, as the file: escapes Markdown does not need are dropped, code spans hold their text as it is.
+function fromEditor(md) {
+    return mapText(md,
+        function (line) { return line.replace(/^((?: {0,3}(?:#{1,6} |[-*+] (?:\[[ xX]\] )?|\d{1,9}[.)] +|> ?))*)\\#(?=#{0,5}[^#\s\\])/, "$1#"); },
+        function (s) {
+            var out = "";
+            for (var i = 0; i < s.length; i++) {
+                var c = s[i], d = s[i + 1] || "", e = s[i + 2] || "";
+                if (c !== "\\" || d === "") { out += c; continue; }
+                var drop = d === "<" || (d === "!" && e !== "[") || (d === "\\" && e !== "" && PUNCT.indexOf(e) < 0);
+                out += drop ? d : c + d;
+                i++;
+            }
+            return out;
+        },
+        function (s) { return s.replace(/\\([\s\S])/g, "$1"); });
+}
+
+// The text of inline Markdown, for code: escapes and the marks around bold, italic and strikeout taken out.
+function plainOf(md) {
+    var s = md.replace(/\\([!-\/:-@[-`{-~])/g, function (m, ch) { return String.fromCharCode(0xF000 + ch.charCodeAt(0)); });
+    for (var i = 0; i < 3; i++) s = s.replace(/(\*\*|~~|\*)(?=\S)([\s\S]*?\S)\1/g, "$2");
+    return s.replace(/[\uF000-\uF07F]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xF000); });
+}
+
+// Text as inline Markdown that reads back as the same text.
+function literalOf(text) {
+    return text.replace(/^\s+/, "").replace(/[\\`*_[\]<>#+\-.!|~&]/g, "\\$&");
+}

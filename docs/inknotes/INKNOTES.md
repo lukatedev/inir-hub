@@ -14,6 +14,8 @@ The folder and list panes can be hidden with their buttons in the editor header 
 
 The editor shows formatted text and saves Markdown. Typing `# `, `## `, `### `, `- `, `* `, `1. ` or `[] ` at the start of a line starts a heading, list or checklist; three backticks and Enter start a code block. Enter after a heading gives body text, and Enter on an empty list item leaves the list. Click a checklist box to tick it.
 
+What you type is what the file holds: Markdown characters typed as text (`#tag`, `<`, `\`) stay plain text, and HTML in a note written elsewhere shows as text and is kept as it was. A line that starts with a mark typed as text, such as a pasted `### 1`, becomes that block when you pick a heading or list for it.
+
 | Keys | Action |
 | --- | --- |
 | Ctrl+B, Ctrl+I, Ctrl+Shift+X | Bold, italic, strikethrough |

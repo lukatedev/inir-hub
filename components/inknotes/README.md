@@ -34,4 +34,5 @@ Mod+Shift+N { spawn "inir" "inknotes" "toggle"; }
 node tests/test_md_ops.js
 node tests/test_notes_logic.js
 /usr/lib/qt6/bin/qmltestrunner -platform offscreen -input tests/tst_editor.qml
+/usr/lib/qt6/bin/qmltestrunner -platform offscreen -input tests/tst_markdown.qml
 ```

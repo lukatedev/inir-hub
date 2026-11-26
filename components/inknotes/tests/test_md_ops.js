@@ -59,4 +59,31 @@ t("shortcutOf", () => {
     assert.equal(M.shortcutOf("ab# ", true), null);
     assert.equal(M.shortcutOf("#### ", true), null);
 });
+t("setBlock uses a mark typed as text instead of keeping it", () => {
+    assert.equal(M.setBlock("\\### 1" + A, "h3"), "### 1" + A);
+    assert.equal(M.setBlock("\\- x" + A, "ul"), "- x" + A);
+    assert.equal(M.setBlock("1\\. x" + A, "ol"), "1. x" + A);
+    assert.equal(M.setBlock("\\### 1" + A, "p"), "\\### 1" + A);
+});
+t("code blocks take the text, and give it back as text", () => {
+    assert.equal(M.setBlock("- [ ] \\### x" + A, "code"), "```\n### x" + A + "\n```");
+    assert.equal(M.setBlock("a\\\\b **c** \\*d*" + A, "code"), "```\na\\b c *d*" + A + "\n```");
+    assert.equal(M.setBlock("```\n# a\\b <c>" + A + "\n```", "p"), "\\# a\\\\b \\<c\\>" + A);
+    assert.equal(M.setBlock("```\n- x" + A + "\n```", "h1"), "# \\- x" + A);
+});
+t("toEditor keeps < as text outside code", () => {
+    assert.equal(M.toEditor("a <b> \\<c> \\\\<d> `<e>`"), "a \\<b> \\<c> \\\\\\<d> `<e>`");
+    assert.equal(M.toEditor("```\n<x>\n```"), "```\n<x>\n```");
+});
+t("fromEditor drops the escapes Markdown does not need", () => {
+    assert.equal(M.fromEditor("a \\\\ f \\<t> \\!x \\![i](u)"), "a \\ f <t> !x \\![i](u)");
+    assert.equal(M.fromEditor("C:\\\\dir\\\\ \\\\* \\\\"), "C:\\dir\\ \\\\* \\\\");
+    assert.equal(M.fromEditor("\\#tag\n\\# x\n\\#\n- \\#t\n## \\#t"), "#tag\n\\# x\n\\#\n- #t\n## #t");
+    assert.equal(M.fromEditor("x `a\\\\b` `\\<c>` ``a\\`b``"), "x `a\\b` `<c>` ``a`b``");
+    assert.equal(M.fromEditor("```\n\\<k> \\\\\n  ```"), "```\n\\<k> \\\\\n```");
+});
+t("plainOf and literalOf", () => {
+    assert.equal(M.plainOf("\\*a* **b** ~~c~~ ***d***"), "*a* b c d");
+    assert.equal(M.literalOf("  # a*b [c] <d>"), "\\# a\\*b \\[c\\] \\<d\\>");
+});
 console.log("md ops: " + n + " groups ok");

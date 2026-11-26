@@ -1,9 +1,9 @@
 pragma ComponentBehavior: Bound
 
 // The note editor: a rich text view of a Markdown document, like a word processor, with the Markdown mode beside it.
-// Qt keeps the document and writes it back as Markdown; inline styles go through the selection, and block kinds
-// (headings, lists, code) are edited as Markdown around a marker and loaded again. It imports nothing from the shell,
-// so the tests drive the real thing with a bare window.
+// Qt keeps the document and writes it back as Markdown, through Md.toEditor and Md.fromEditor; inline styles go through
+// the selection, and block kinds (headings, lists, code) are edited as Markdown around a marker and loaded again. It
+// imports nothing from the shell, so the tests drive the real thing with a bare window.
 
 import QtQuick
 import QtQuick.Controls
@@ -51,7 +51,12 @@ Item {
 
     function load(md: string): void {
         root.busy = true;
-        rich.text = md;
+        // Qt keeps the caret's styles and block (a heading, a quote, code) across loads: an empty note is loaded as one
+        // plain character, then emptied, so its first text starts plain.
+        const text = Md.toEditor(md);
+        rich.clear();
+        rich.text = text.trim() === "" ? "x" : text;
+        if (text.trim() === "") rich.remove(0, rich.length);
         plain.text = md;
         root.busy = false;
         root.pending = ({});
@@ -61,14 +66,14 @@ Item {
         root.snap();
         root.syncFormat();
     }
-    function markdown(): string { return root.rawMode ? plain.text : rich.text }
+    function markdown(): string { return root.rawMode ? plain.text : Md.fromEditor(rich.text) }
     function focusEditor(): void { (root.rawMode ? plain : rich).forceActiveFocus() }
     function setRaw(on: bool): void {
         if (on === root.rawMode) return;
         root.flushHistory();
         root.busy = true;
-        if (on) plain.text = rich.text;
-        else rich.text = plain.text;
+        if (on) plain.text = Md.fromEditor(rich.text);
+        else rich.text = Md.toEditor(plain.text);
         root.busy = false;
         root.rawMode = on;
         root.pending = ({});
