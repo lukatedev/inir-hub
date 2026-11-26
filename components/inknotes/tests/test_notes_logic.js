@@ -54,6 +54,9 @@ t("movedKey", () => {
     assert.equal(L.movedKey("F/x.md", "F", "G"), "G/x.md");
     assert.equal(L.movedKey("Fx/x.md", "F", "G"), "Fx/x.md");
 });
+t("trashStamps keeps only the folders Ink Notes made", () => {
+    assert.deepEqual(L.trashStamps(["1795469373938", "2024", "obsidian-notes", "", "17954693739380", "readme.txt"]), ["1795469373938"]);
+});
 t("isUnder", () => {
     assert.ok(L.isUnder("A.md", "A.md"));
     assert.ok(L.isUnder("F/x.md", "F"));
@@ -61,11 +64,11 @@ t("isUnder", () => {
     assert.ok(!L.isUnder("A.md.bak", "A.md"));
 });
 t("trash", () => {
-    const r = L.parseTrash("100/A.md\n300/F/B.md\nnonsense\n/x.md");
-    assert.deepEqual(r.map(x => x.key), ["300/F/B.md", "100/A.md"]);
+    const r = L.parseTrash("1700000000100/A.md\n1700000000300/F/B.md\nnonsense\n/x.md\n2024/x.md\nnotes/y.md");
+    assert.deepEqual(r.map(x => x.key), ["1700000000300/F/B.md", "1700000000100/A.md"]);
     assert.equal(r[0].folder, "F");
-    assert.deepEqual(L.expiredEpochs(["1000", "x", "99999999999999"], 100000000, 1), ["1000"]);
-    assert.deepEqual(L.expiredEpochs(["1000"], 1e12, 0), []);
+    assert.deepEqual(L.expiredEpochs(["1700000000000", "x", "2024", "99999999999999", "1799999999999"], 1800000000000, 1), ["1700000000000"]);
+    assert.deepEqual(L.expiredEpochs(["1700000000000"], 1e13, 0), []);
     assert.ok(L.insideTrash("/r", "/r/.trash/1/a.md"));
     assert.ok(!L.insideTrash("/r", "/r/.trash/"));
     assert.ok(!L.insideTrash("/r", "/r/.trash/1/../../x"));

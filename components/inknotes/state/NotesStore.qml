@@ -147,15 +147,21 @@ Scope {
         if (!Logic.insideTrash(root.folder, src)) return;
         root.run(["rm", "--", src], () => root.cleanTrash(String(item.epoch)));
     }
+    // The trash folders Ink Notes made (see Logic.isStamp), and deleting some of them; nothing else in .trash is touched.
+    function stamps(done: var): void {
+        root.run(["find", root.folder + "/" + Logic.TRASH, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-printf", "%f\n"],
+            (code, text) => done(code === 0 ? Logic.trashStamps(text.split("\n")) : []));
+    }
+    function deleteStamps(list: var, done: var): void {
+        if (list.length === 0) { if (done) done(); return; }
+        root.run(["find"].concat(list.map(s => root.folder + "/" + Logic.TRASH + "/" + s), ["-delete"]), () => { if (done) done(); });
+    }
     function emptyTrash(): void {
-        root.run(["find", root.folder + "/" + Logic.TRASH, "-mindepth", "1", "-delete"], () => root.refreshTrash());
+        root.stamps(list => root.deleteStamps(list, () => root.refreshTrash()));
     }
     // Run when the window opens: what has stayed in the trash longer than the days kept goes.
     function purge(days: int): void {
-        root.run(["find", root.folder + "/" + Logic.TRASH, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-printf", "%f\n"], (code, text) => {
-            if (code !== 0) return;
-            Logic.expiredEpochs(text.split("\n"), Date.now(), days).forEach(stamp => root.run(["find", root.folder + "/" + Logic.TRASH + "/" + stamp, "-delete"]));
-        });
+        root.stamps(list => root.deleteStamps(Logic.expiredEpochs(list, Date.now(), days)));
     }
 
     function createFolder(name: string): bool {

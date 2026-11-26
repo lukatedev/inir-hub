@@ -104,13 +104,18 @@ function movedKey(key, from, to) {
     return key;
 }
 
+// A folder Ink Notes made in the trash is named by the moment something went there (epoch milliseconds, 13 digits).
+// Only those are listed, purged or emptied: a .trash that was already in a custom folder keeps everything else.
+function isStamp(name) { return /^\d{13}$/.test(name); }
+function trashStamps(names) { return names.filter(isStamp); }
+
 // Output of: find ROOT/.trash -mindepth 2 -maxdepth 3 -type f -name "*.md" -printf "%P\n"  ("<epochMs>/<rel>")
 function parseTrash(text) {
     var out = [];
     String(text || "").split("\n").forEach(function (line) {
         var i = line.indexOf("/");
+        if (i < 1 || !isStamp(line.slice(0, i))) return;
         var epoch = parseInt(line.slice(0, i), 10);
-        if (i < 1 || !(epoch > 0)) return;
         var rel = line.slice(i + 1);
         out.push({ epoch: epoch, rel: rel, title: titleOf(rel), folder: folderOf(rel), key: line });
     });
@@ -121,7 +126,7 @@ function parseTrash(text) {
 // Trash folder names (epoch milliseconds) older than the days kept; days <= 0 keeps everything.
 function expiredEpochs(names, now, days) {
     if (!(days > 0)) return [];
-    return names.filter(function (n) { var e = parseInt(n, 10); return /^\d+$/.test(n) && e > 0 && now - e > days * 86400000; });
+    return trashStamps(names).filter(function (n) { return now - parseInt(n, 10) > days * 86400000; });
 }
 
 // A path that is a note or folder under ROOT/.trash/<epoch>/, with no way out of it.

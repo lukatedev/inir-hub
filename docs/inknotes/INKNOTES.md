@@ -34,7 +34,7 @@ Each note remembers its own font (default, serif, mono) and size. Notes save a m
 
 ## Trash
 
-Deleted notes and folders go to `.trash` inside the notes folder, and their pins and fonts are forgotten: a restored note comes back unpinned, in the default font. **Trash** lists them with **Restore** and **Delete forever**, and **Empty trash** deletes everything after a confirmation. Items older than the days chosen in Settings (7, 30, 90 or never) are removed when the window opens; nothing runs while it is closed.
+Deleted notes and folders go to `.trash` inside the notes folder, and their pins and fonts are forgotten: a restored note comes back unpinned, in the default font. **Trash** lists them with **Restore** and **Delete forever**, and **Empty trash** deletes everything after a confirmation. Items older than the days chosen in Settings (7, 30, 90 or never) are removed when the window opens; nothing runs while it is closed. Ink Notes keeps each deletion in a folder named by its time; anything else in `.trash` (a folder you chose that already had one) is never listed or deleted.
 
 ## Settings
 
