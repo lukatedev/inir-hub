@@ -30,7 +30,7 @@ Mod+Shift+P { spawn "inir" "presets" "toggle"; }
 
 ## Permissions
 
-`files`: reads and writes the presets folder. `process`: runs `inir look export|import|restore`, and mkdir, mv, rm and find on the presets folder, and xdg-open for "Open presets folder". No network.
+`files`: reads and writes the presets folder. `process`: runs `inir look export|import|restore`, and mkdir, mv, rm, find and test on the presets folder, and xdg-open for "Open presets folder". No network.
 
 ## Tests
 

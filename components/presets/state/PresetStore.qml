@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 
 // The presets folder: what is in it and every change to it. Each change is one command run with an argument list
-// (mkdir, mv, rm, find, inir look ...) or one small file written; the list is read again afterwards.
+// (mkdir, mv, rm, find, test, inir look ...) or one small file written; the list is read again afterwards.
 
 import QtQuick
 import Quickshell
@@ -15,6 +15,8 @@ Item {
     required property string rootDir
     property var folders: []
     property var presets: []
+    // Every *.look.json listed in the folder (paths inside it), also the ones that could not be read.
+    property var files: []
     property string selectedFolder: ""
     property bool busy: false
     property bool loaded: false
@@ -132,6 +134,7 @@ Item {
             });
             entries.sort(Files.byName);
             root.folders = listing.folders;
+            root.files = listing.files;
             root.presets = entries;
             root.skipped = bad;
             if (root.selectedFolder !== "" && listing.folders.indexOf(root.selectedFolder) < 0) root.selectedFolder = "";
@@ -170,12 +173,23 @@ Item {
         });
     }
 
+    // Moves src to dst only when dst is free, and checks that it moved: mv -n answers 0 also when it skips.
+    // done("ok" | "exists" | "failed").
+    function moveNew(src: string, dst: string, done: var): void {
+        root.run(["test", "-e", dst], before => {
+            if (before === 0) { done(Files.moveOutcome(true, -1, true)); return; }
+            root.run(["mv", "-T", "-n", "--", src, dst], code => root.run(["test", "-e", src], after => {
+                done(Files.moveOutcome(false, code, after === 0));
+            }));
+        });
+    }
+
     // The trash is ROOT/.trash/<epochMs>/<path inside the presets folder>.
     function toTrash(rel: string, failure: string, success: string): void {
         const dest = Files.trashDest(root.rootDir, String(Date.now()), rel);
-        root.run(["mkdir", "-p", "--", dest.slice(0, dest.lastIndexOf("/"))], () => root.run(
-            ["mv", "-T", "-n", "--", root.rootDir + "/" + rel, dest], code => {
-                if (code !== 0) root.finish(false, failure); else root.settled(success);
+        root.run(["mkdir", "-p", "--", dest.slice(0, dest.lastIndexOf("/"))], () => root.moveNew(
+            root.rootDir + "/" + rel, dest, result => {
+                if (result !== "ok") root.finish(false, failure); else root.settled(success);
             }));
     }
 
@@ -196,8 +210,9 @@ Item {
         const clean = Files.cleanFolder(to);
         if (!root.begin()) return;
         if (clean === "" || (clean.toLowerCase() !== from.toLowerCase() && root.folderExists(clean))) { root.finish(false, Translation.tr("That name cannot be used.")); return; }
-        root.run(["mv", "-T", "-n", "--", root.rootDir + "/" + from, root.rootDir + "/" + clean], code => {
-            if (code !== 0) { root.finish(false, Translation.tr("Could not rename the folder.")); return; }
+        root.moveNew(root.rootDir + "/" + from, root.rootDir + "/" + clean, result => {
+            if (result === "exists") { root.finish(false, Translation.tr("That name cannot be used.")); return; }
+            if (result !== "ok") { root.finish(false, Translation.tr("Could not rename the folder.")); return; }
             if (root.selectedFolder === from) root.selectedFolder = clean;
             root.settled(Translation.tr("Folder renamed to %1.").arg(clean));
         });
@@ -209,13 +224,7 @@ Item {
     }
 
     function takenNames(folder: string, except: string): var {
-        const names = [];
-        root.presets.forEach(p => {
-            if (p.folder !== folder || p.file === except) return;
-            names.push(p.name);
-            names.push(Files.stem(p.file));
-        });
-        return names;
+        return Files.takenNames(root.rootDir, root.presets, root.files, folder, except);
     }
 
     function savePreset(name: string, folder: string, groupIds: var): void {
@@ -228,10 +237,11 @@ Item {
             const out = Logic.filterLook(look, groupIds);
             out.presetName = unique;
             const file = Files.fileFor(root.rootDir, folder, Logic.slug(unique));
-            root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => {
+            root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => root.run(["test", "-e", file], taken => {
+                if (taken === 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
                 if (!root.writeText(file, JSON.stringify(out, null, 2))) { root.finish(false, Translation.tr("Could not save the preset.")); return; }
                 root.settled(Translation.tr("Saved %1.").arg(unique));
-            });
+            }));
         });
     }
 
@@ -285,8 +295,10 @@ Item {
             root.settled(Translation.tr("Renamed to %1.").arg(clean));
         };
         if (target === file) { write(); return; }
-        root.run(["mv", "-T", "-n", "--", file, target], code => {
-            if (code !== 0) root.finish(false, Translation.tr("Could not rename the preset.")); else write();
+        root.moveNew(file, target, result => {
+            if (result === "exists") root.finish(false, Translation.tr("A preset with that name already exists there."));
+            else if (result !== "ok") root.finish(false, Translation.tr("Could not rename the preset."));
+            else write();
         });
     }
 
@@ -298,8 +310,9 @@ Item {
         const slugs = root.takenNames(folder, "").map(Logic.slug);
         if (slugs.indexOf(Logic.slug(info.name)) >= 0 || slugs.indexOf(Files.stem(file)) >= 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
         const target = Files.fileFor(root.rootDir, folder, Files.stem(file));
-        root.run(["mv", "-T", "-n", "--", file, target], code => {
-            if (code !== 0) root.finish(false, Translation.tr("Could not move the preset."));
+        root.moveNew(file, target, result => {
+            if (result === "exists") root.finish(false, Translation.tr("A preset with that name already exists there."));
+            else if (result !== "ok") root.finish(false, Translation.tr("Could not move the preset."));
             else root.settled(Translation.tr("Moved %1.").arg(info.name));
         });
     }

@@ -50,6 +50,23 @@ const tests = {
         assert.ok(Number.isNaN(L.madeMs("nope")));
         assert.ok(Number.isNaN(L.madeMs(undefined)));
     },
+    "takenNames counts every preset file of the folder, also the ones that could not be read"() {
+        const presets = [
+            { folder: "", name: "Blue Sky", file: "/r/blue-sky.look.json" },
+            { folder: "W", name: "Night", file: "/r/W/night.look.json" }
+        ];
+        const files = ["blue-sky.look.json", "broken.look.json", "W/night.look.json", "W/bad.look.json"];
+        assert.deepEqual(L.takenNames("/r", presets, files, "", ""), ["Blue Sky", "blue-sky", "broken"]);
+        assert.deepEqual(L.takenNames("/r", presets, files, "W", "/r/W/night.look.json"), ["bad"]);
+        assert.deepEqual(L.takenNames("/r", [], [], "W", ""), []);
+    },
+    "moveOutcome refuses a taken target and a move that did not happen"() {
+        assert.equal(L.moveOutcome(true, -1, true), "exists");
+        assert.equal(L.moveOutcome(false, 0, false), "ok");
+        // mv -n answers 0 when it skips: the source still there means nothing moved.
+        assert.equal(L.moveOutcome(false, 0, true), "failed");
+        assert.equal(L.moveOutcome(false, 1, false), "failed");
+    },
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");

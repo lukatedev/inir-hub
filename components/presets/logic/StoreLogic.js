@@ -77,10 +77,35 @@ function madeMs(made) {
     return typeof made === "string" ? Date.parse(made) : NaN;
 }
 
+// Names a new file in folder must not take: the name and file stem of every preset read there, and the stem of every
+// preset file listed there, also the ones that could not be read (a new file with that stem would overwrite them).
+// except: the full path of a file that does not count (the one being renamed).
+function takenNames(root, presets, files, folder, except) {
+    const names = [];
+    presets.forEach(function (p) {
+        if (p.folder === folder && p.file !== except)
+            names.push(p.name);
+    });
+    files.forEach(function (rel) {
+        if (folderOf(rel) === folder && root + "/" + rel !== except)
+            names.push(stem(rel));
+    });
+    return names;
+}
+
+// How a move with `mv -n` went: it answers 0 also when it skips an existing target, so the target is checked before
+// and the source after. targetExisted: the target was there before (mv is not run then); sourceLeft: the source is
+// still there after mv. "exists", "failed" or "ok".
+function moveOutcome(targetExisted, code, sourceLeft) {
+    if (targetExisted)
+        return "exists";
+    return code === 0 && !sourceLeft ? "ok" : "failed";
+}
+
 function firstLine(text) {
     const lines = String(text).split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l !== ""; });
     return lines.length > 0 ? lines[0] : "";
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, firstLine };
+    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, firstLine };
