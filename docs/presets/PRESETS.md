@@ -33,10 +33,10 @@ After an apply, **Undo last apply** (also in the message at the bottom) brings b
 - **Update from current look**: pick the groups to read again from the current look; the others stay as saved.
 - **Quick edit**: lists every setting saved in the preset. Search by path, change a value (switches for on/off, text fields for numbers and text; a number that is not valid blocks **Save**), **Remove** a setting so applying the preset leaves it as you have it (the file lists it under `presetKeep`; any other setting a saved group lacks goes back to its default, as look files hold only what differs from the defaults), or **Revert** a changed row. Lists and other structured values are shown but not edited. **Save** rewrites the preset file; name, groups, family and wallpaper stay.
 - **Edit saved groups**: untick a group to remove it from the preset.
-- **Rename**, **Move** to another folder, **Delete**.
+- **Rename**, **Move** to another folder, **Delete**. A name that a preset file in that folder already has, even one that cannot be read, is refused with a message, and nothing is overwritten.
 
 Right-click a folder to rename it or move it to the trash. In a narrow window one pane shows at a time, with a back button.
 
 ## Files
 
-A preset is a file `<name>.look.json` in `~/.local/share/inir-presets`, inside a folder of its own or at the top. **Open presets folder** shows it in your file manager. Deleted presets and folders go to `.trash` in that folder. Setting `root` in Presets' plugin file (`~/.config/inir/plugins/presets.json`) to another absolute folder moves where presets are kept; it does not move existing ones.
+A preset is a file `<name>.look.json` in `~/.local/share/inir-presets`, inside a folder of its own or at the top. **Open presets folder** shows it in your file manager. Deleted presets and folders go to `.trash` in that folder. If the folder cannot be read, the list says so and offers **Try again**. Setting `root` in Presets' plugin file (`~/.config/inir/plugins/presets.json`) to another absolute folder moves where presets are kept; it does not move existing ones.
