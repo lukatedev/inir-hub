@@ -233,7 +233,12 @@ Item {
             PrButton { visible: store.ok && store.canUndo; label: Translation.tr("Undo"); symbol: "undo"; enabled: !store.busy; onClicked: store.undo() }
         }
         MouseArea { anchors.fill: parent; z: -1; onClicked: store.message = "" }
-        Timer { running: store.message !== ""; interval: 8000; onTriggered: store.message = "" }
+        // Restarted for every new message, so each one gets its full time.
+        Timer { id: toastTimer; interval: 8000; onTriggered: store.message = "" }
+        Connections {
+            target: store
+            function onMessageChanged(): void { if (store.message !== "") toastTimer.restart(); else toastTimer.stop(); }
+        }
     }
 
     AskSheet { id: ask; anchors.fill: parent; onAccepted: value => root.answered(value); onClosed: ask.open = false }
