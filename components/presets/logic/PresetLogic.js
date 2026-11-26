@@ -65,7 +65,10 @@ function filterLook(look, groupIds) {
         if (groupIds.includes(group.id))
             copyGroup(result, look, group);
     }
-    return result;
+    return withKept(result, keptPaths(look).filter(text => {
+        const index = groupIndexOf(text);
+        return index >= 0 && groupIds.includes(GROUPS[index].id);
+    }));
 }
 
 function countSettings(value) {
@@ -115,13 +118,56 @@ function mergeUpdate(oldPreset, currentLook, groupIds) {
         if (recapture || oldGroups.includes(group.id) || (Array.isArray(savedGroups) && savedGroups.includes(group.id)))
             result.presetGroups.push(group.id);
     }
-    return result;
+    // Settings removed with quick edit stay removed: a recaptured group does not bring them back.
+    const kept = keptPaths(oldPreset);
+    kept.forEach(text => deletePath(result.config, text.split(".")));
+    return withKept(result, kept);
 }
 
-// The current look with the preset's groups laid over it; everything else stays as it is now.
+// The settings removed with quick edit: dotted paths under config that an apply leaves as they are on the desktop.
+function keptPaths(preset) {
+    const kept = ownValue(preset, "presetKeep");
+    if (!Array.isArray(kept))
+        return [];
+    return kept.filter((text, index) => typeof text === "string" && text !== "" && kept.indexOf(text) === index);
+}
+
+// preset with its presetKeep set to paths; the field is left out when the list is empty, as in presets of 1.0.0.
+function withKept(preset, paths) {
+    if (paths.length > 0)
+        preset.presetKeep = paths.slice().sort();
+    else
+        delete preset.presetKeep;
+    return preset;
+}
+
+// Deletes one setting under config and the parents it leaves empty; true when it was there.
+function deletePath(config, path) {
+    if (path.length === 0 || !isObject(config))
+        return false;
+    const chain = [config];
+    for (const key of path.slice(0, -1)) {
+        const next = ownValue(chain[chain.length - 1], key);
+        if (!isObject(next))
+            return false;
+        chain.push(next);
+    }
+    const last = path[path.length - 1];
+    if (!Object.prototype.hasOwnProperty.call(chain[chain.length - 1], last))
+        return false;
+    delete chain[chain.length - 1][last];
+    for (let i = chain.length - 1; i > 0 && Object.keys(chain[i]).length === 0; i -= 1)
+        delete chain[i - 1][path[i - 1]];
+    return true;
+}
+
+// The current look with the preset's groups laid over it; everything else stays as it is now. A group is applied whole:
+// a setting it lacks goes back to inir's default (look files hold only settings that differ from the defaults), except
+// the settings in presetKeep, which keep their current value.
 function overlay(currentLook, preset) {
     const result = JSON.parse(JSON.stringify(currentLook));
     delete result.presetName;
+    delete result.presetKeep;
     if (!isObject(result.config))
         result.config = {};
     const ids = ownValue(preset, "presetGroups");
@@ -155,6 +201,22 @@ function overlay(currentLook, preset) {
                 parent[key] = JSON.parse(JSON.stringify(value));
         }
     }
+    keptPaths(preset).forEach(text => {
+        const parts = text.split(".");
+        const value = readPath(ownValue(currentLook, "config"), parts);
+        if (value === undefined) {
+            deletePath(result.config, parts);
+            return;
+        }
+        const key = parts.pop();
+        let parent = result.config;
+        for (const part of parts) {
+            if (!isObject(ownValue(parent, part)))
+                parent[part] = {};
+            parent = parent[part];
+        }
+        parent[key] = JSON.parse(JSON.stringify(value));
+    });
     return result;
 }
 
@@ -194,9 +256,9 @@ function flatten(preset) {
     return rows.map(row => ({ path: row.path, text: row.text, group: row.group, kind: row.kind, value: row.value, shown: row.shown }));
 }
 
-// A copy of the preset with one config setting set (parents are made when missing).
+// A copy of the preset with one config setting set (parents are made when missing); it leaves presetKeep.
 function setValue(preset, path, value) {
-    const result = cloneValue(preset);
+    const result = withKept(cloneValue(preset), keptPaths(preset).filter(text => text !== path.join(".")));
     if (path.length === 0)
         return result;
     if (!isObject(result.config))
@@ -211,22 +273,13 @@ function setValue(preset, path, value) {
     return result;
 }
 
-// A copy of the preset without one config setting; parents left empty are removed too.
+// A copy of the preset without one config setting (parents left empty are removed too). The path goes to presetKeep,
+// so applying the preset leaves that setting as it is on the desktop instead of resetting it to the default.
 function removeValue(preset, path) {
     const result = cloneValue(preset);
-    if (path.length === 0 || !isObject(ownValue(result, "config")))
+    if (!deletePath(ownValue(result, "config"), path))
         return result;
-    const chain = [result.config];
-    for (const key of path.slice(0, -1)) {
-        const next = ownValue(chain[chain.length - 1], key);
-        if (!isObject(next))
-            return result;
-        chain.push(next);
-    }
-    delete chain[chain.length - 1][path[path.length - 1]];
-    for (let i = chain.length - 1; i > 0 && Object.keys(chain[i]).length === 0; i -= 1)
-        delete chain[i - 1][path[i - 1]];
-    return result;
+    return withKept(result, keptPaths(result).concat([path.join(".")]));
 }
 
 function parseValue(kind, text) {
@@ -277,4 +330,4 @@ function parsePreset(text) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, overlay, flatten, setValue, removeValue, parseValue, slug, uniqueName, parsePreset };
+    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, parseValue, slug, uniqueName, parsePreset };

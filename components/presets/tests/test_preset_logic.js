@@ -9,6 +9,7 @@ const logicModule = { exports: {} };
 // Strip the QML directive and run the same library code in Node.
 vm.compileFunction(source.replace(/^\.pragma library\r?\n/, ""), ["module"], { filename: logicPath })(logicModule);
 const { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, overlay, flatten, setValue, removeValue, parseValue, slug, uniqueName, parsePreset } = logicModule.exports;
+const { keptPaths } = logicModule.exports;
 
 function makeLook(config, extra = {}) {
     return { inirLook: 1, made: "2099-01-01T00:00:00Z", config, ...extra };
@@ -167,6 +168,49 @@ const tests = {
         assert.deepEqual(withWallpaper.wallpaper, { path: "/preset.png" });
         assert.deepEqual(withWallpaper.config.background, { x: 1 });
         assert.equal(overlay(current, makeLook({})).family, "material");
+    },
+
+    "a sparse preset applies its groups whole: a setting it lacks goes back to the default"() {
+        // inir look export writes only settings that differ from the defaults.
+        const current = makeLook({ iris: { dock: { autoHide: false, iconSize: 34, position: "left" } } });
+        const preset = makeLook({ iris: { dock: { iconSize: 40 } } }, { presetGroups: ["dock"] });
+        assert.deepEqual(overlay(current, preset).config.iris.dock, { iconSize: 40 });
+    },
+
+    "a setting in presetKeep keeps the current value, or stays absent"() {
+        const current = makeLook({ iris: { dock: { autoHide: false, iconSize: 34, position: "left" } }, material: { dock: { height: 40 } } });
+        const preset = makeLook({ iris: { dock: { iconSize: 40, reorder: true } }, material: { dock: { height: 50 } } }, {
+            presetGroups: ["dock"], presetKeep: ["iris.dock.position", "iris.dock.reorder", "material.dock.missing.deep"]
+        });
+        const before = JSON.stringify([current, preset]);
+        const result = overlay(current, preset);
+        assert.equal(JSON.stringify([current, preset]), before);
+        assert.deepEqual(result.config.iris.dock, { iconSize: 40, position: "left" });
+        assert.deepEqual(result.config.material.dock, { height: 50 });
+        assert.equal("presetKeep" in result, false);
+        assert.deepEqual(keptPaths(makeLook({}, { presetKeep: "iris" })), []);
+        assert.deepEqual(keptPaths(makeLook({}, { presetKeep: ["a.b", 3, "", "a.b"] })), ["a.b"]);
+    },
+
+    "quick edit remove records the path and a set value takes it back"() {
+        const preset = makeLook({ iris: { dock: { iconSize: 40, position: "left" } } }, { presetGroups: ["dock"], presetName: "Test" });
+        const removed = removeValue(preset, ["iris", "dock", "position"]);
+        assert.deepEqual(removed.config.iris.dock, { iconSize: 40 });
+        assert.deepEqual(removed.presetKeep, ["iris.dock.position"]);
+        assert.equal("presetKeep" in preset, false);
+        assert.deepEqual(removeValue(removed, ["iris", "dock", "position"]), removed);
+        assert.deepEqual(setValue(removed, ["iris", "dock", "position"], "left"), preset);
+        const current = makeLook({ iris: { dock: { position: "bottom", iconSize: 20 } } });
+        assert.deepEqual(overlay(current, removed).config.iris.dock, { iconSize: 40, position: "bottom" });
+
+        // Edit saved groups and Update from current look keep the list for the groups that stay.
+        const two = removeValue(makeLook({ iris: { dock: { a: 1, b: 2 } }, appearance: { typography: { mainFont: "X", size: 3 } } },
+            { presetGroups: ["dock", "typography"] }), ["appearance", "typography", "size"]);
+        assert.deepEqual(filterLook(two, ["typography"]).presetKeep, ["appearance.typography.size"]);
+        assert.equal("presetKeep" in filterLook(two, ["dock"]), false);
+        const recaptured = mergeUpdate(two, makeLook({ appearance: { typography: { mainFont: "Y", size: 9 } } }), ["typography"]);
+        assert.deepEqual(recaptured.config.appearance.typography, { mainFont: "Y" });
+        assert.deepEqual(recaptured.presetKeep, ["appearance.typography.size"]);
     },
 
     "flattens settings by group order and edits copies"() {
