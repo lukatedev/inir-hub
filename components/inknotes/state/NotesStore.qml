@@ -17,6 +17,8 @@ Scope {
     property var trash: []
     property var hits: []
     property bool loading: true
+    // The last listing of the folder failed: the list says so and offers to try again.
+    property bool failed: false
     property string error: ""
     property string view: Logic.ALL
     property string query: ""
@@ -59,8 +61,8 @@ Scope {
             "-o", "-type", "d", "-printf", "d\t%P\t%T@\n",
             "-o", "-type", "f", "-name", "*.md", "-printf", "f\t%P\t%T@\n"
         ], (code, text) => {
-            if (code !== 0) root.fail(Translation.tr("Could not read the notes folder."));
-            else {
+            root.failed = code !== 0;
+            if (!root.failed) {
                 const listing = Logic.parseListing(text);
                 root.notes = listing.notes;
                 root.folders = listing.folders;

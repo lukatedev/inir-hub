@@ -102,16 +102,27 @@ Rectangle {
                     }
                 }
             }
-            InkText {
+            ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - InkSkin.pad * 2
                 visible: list.count === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                color: InkSkin.muted
-                text: root.store.loading ? Translation.tr("Reading the notes folder…")
-                    : root.searching ? Translation.tr("No note matches this search.")
-                    : Translation.tr("No notes here yet. New note starts one.")
+                spacing: InkSkin.gap
+                InkText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: root.store.failed && !root.store.loading ? InkSkin.danger : InkSkin.muted
+                    text: root.store.loading ? Translation.tr("Reading the notes folder…")
+                        : root.store.failed ? Translation.tr("Could not read the notes folder.")
+                        : root.searching ? Translation.tr("No note matches this search.")
+                        : Translation.tr("No notes here yet. New note starts one.")
+                }
+                InkButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.store.failed && !root.store.loading
+                    label: Translation.tr("Try again"); symbol: "refresh"
+                    onClicked: root.store.refresh()
+                }
             }
         }
     }
