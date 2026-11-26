@@ -143,6 +143,7 @@ Item {
     function toggleList(): void { InkOptions.set("showList", !InkOptions.showList) }
     function leave(): void {
         if (root.sheetOpen) { ask.open = false; settings.open = false; }
+        else if (notes.typing && store.query !== "") notes.clearSearch();
         else if (root.typing) root.forceActiveFocus();
         else if (root.conflict) root.question("conflict", "");
         else { root.flush(); if (!root.conflict) root.closeRequested(); }

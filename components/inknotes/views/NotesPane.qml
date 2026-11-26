@@ -22,6 +22,7 @@ Rectangle {
     radius: InkSkin.cardRadius
 
     function focusSearch(): void { search.focusField(); search.selectAll() }
+    function clearSearch(): void { search.text = "" }
     function when(ms: double): string {
         const a = Logic.ago(ms, Date.now());
         switch (a.k) {
