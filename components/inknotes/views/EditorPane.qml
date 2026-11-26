@@ -75,7 +75,8 @@ Rectangle {
                     visible: root.has
                     role: "meta"; color: InkSkin.muted
                     text: (root.folderName !== "" ? root.folderName : Translation.tr("No folder")) + "  ·  "
-                        + (root.saveState === "saving" ? Translation.tr("Saving…") : root.saveState === "failed" ? Translation.tr("Could not save") : Translation.tr("Saved"))
+                        + (root.saveState === "saving" ? Translation.tr("Saving…") : root.saveState === "failed" ? Translation.tr("Could not save")
+                            : root.saveState === "conflict" ? Translation.tr("Changed on disk, not saved") : Translation.tr("Saved"))
                 }
             }
             InkButton {

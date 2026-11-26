@@ -22,6 +22,10 @@ Item {
     property string saveState: "saved"
     property string asking: ""
     property string target: ""
+    // The open note's text as last read from or written to its file (null: there was no file), and whether the file
+    // changed outside Ink Notes since: then nothing is written until the person chooses.
+    property var disk: ""
+    property bool conflict: false
     readonly property bool sheetOpen: ask.open || settings.open
     readonly property bool typing: notes.typing || ask.typing || settings.typing || editor.editor.edit.activeFocus || editor.editor.raw.activeFocus
     readonly property bool showFolders: root.narrow ? root.page === "folders" : InkOptions.showFolders
@@ -45,7 +49,10 @@ Item {
     FileView {
         id: noteFile
         property bool failed: false
+        // Every read is a fresh, blocking one: a save first reads the file to see whether it changed on disk.
+        preload: false
         blockLoading: true
+        blockAllReads: true
         blockWrites: true
         printErrors: false
         onSaveFailed: failed = true
@@ -57,20 +64,48 @@ Item {
     Timer { id: saveLater; interval: 700; onTriggered: root.flush() }
     function flush(): void {
         saveLater.stop();
-        if (!root.dirty || root.current === "") return;
+        if (!root.dirty || root.current === "" || root.conflict) return;
+        if (root.readDisk() !== root.disk) {
+            root.conflict = true;
+            root.saveState = "conflict";
+            root.question("conflict", "");
+            return;
+        }
+        root.write();
+    }
+    function readDisk(): var {
         noteFile.failed = false;
-        noteFile.setText(editor.editor.markdown());
+        noteFile.reload();
+        return noteFile.failed ? null : noteFile.text();
+    }
+    function write(): void {
+        const text = editor.editor.markdown();
+        noteFile.failed = false;
+        noteFile.setText(text);
         const ok = !noteFile.failed;
+        if (ok) root.disk = text;
         root.dirty = !ok;
         root.saveState = ok ? "saved" : "failed";
         if (ok) store.touch(root.current);
     }
+    // The answer to a conflict: keep this version (write it over the file) or reload the file and drop it.
+    function settle(keep: bool): void {
+        root.conflict = false;
+        if (keep) { root.write(); return; }
+        root.disk = root.readDisk();
+        editor.editor.load(root.disk ?? "");
+        root.dirty = false;
+        root.saveState = root.disk === null ? "failed" : "saved";
+    }
     function select(rel: string): void {
+        if (root.conflict) { root.question("conflict", ""); return; }
         root.flush();
+        if (root.conflict) return;
         root.current = rel;
         noteFile.failed = false;
         noteFile.path = store.path(rel);
-        editor.editor.load(noteFile.failed ? "" : noteFile.text());
+        root.disk = noteFile.failed ? null : noteFile.text();
+        editor.editor.load(root.disk ?? "");
         root.dirty = false;
         root.saveState = noteFile.failed ? "failed" : "saved";
         InkOptions.set("lastNote", rel);
@@ -80,6 +115,8 @@ Item {
     function clear(): void {
         root.current = "";
         root.dirty = false;
+        root.conflict = false;
+        root.disk = "";
         noteFile.path = "";
         editor.editor.load("");
         InkOptions.set("lastNote", "");
@@ -107,7 +144,8 @@ Item {
     function leave(): void {
         if (root.sheetOpen) { ask.open = false; settings.open = false; }
         else if (root.typing) root.forceActiveFocus();
-        else { root.flush(); root.closeRequested(); }
+        else if (root.conflict) root.question("conflict", "");
+        else { root.flush(); if (!root.conflict) root.closeRequested(); }
     }
 
     // Questions
@@ -120,9 +158,11 @@ Item {
             deleteFolder: [Translation.tr("Move folder to trash"), Translation.tr("The folder and its notes go to the trash."), false, "", Translation.tr("Move to trash"), true],
             renameNote: [Translation.tr("Rename note"), "", true, Logic.titleOf(target), Translation.tr("Rename"), false],
             emptyTrash: [Translation.tr("Empty trash"), Translation.tr("Everything in the trash is deleted for good."), false, "", Translation.tr("Empty trash"), true],
-            link: [Translation.tr("Link"), "", true, "https://", Translation.tr("Add link"), false]
+            link: [Translation.tr("Link"), "", true, "https://", Translation.tr("Add link"), false],
+            conflict: [Translation.tr("This note changed on disk"), Translation.tr("It was changed outside Ink Notes after you opened it. Keep your version to write it over the file, or reload the file and drop your changes."), false, "", Translation.tr("Keep my version"), false]
         }[kind];
         ask.title = q[0]; ask.message = q[1]; ask.field = q[2]; ask.value = q[3]; ask.action = q[4]; ask.danger = q[5];
+        ask.alt = kind === "conflict" ? Translation.tr("Reload the file") : "";
         ask.open = true;
     }
     function answered(value: string): void {
@@ -135,6 +175,7 @@ Item {
         else if (kind === "renameNote") { root.flush(); store.rename(root.target, text); }
         else if (kind === "emptyTrash") store.emptyTrash();
         else if (kind === "link") { if (text !== "") editor.editor.link(text); editor.editor.focusEditor(); }
+        else if (kind === "conflict") root.settle(true);
     }
 
     Component.onCompleted: {
@@ -218,7 +259,7 @@ Item {
                 target: editor.editor
                 function onEdited(): void {
                     root.dirty = true;
-                    root.saveState = "saving";
+                    root.saveState = root.conflict ? "conflict" : "saving";
                     saveLater.restart();
                 }
             }
@@ -240,7 +281,13 @@ Item {
         Timer { running: store.error !== ""; interval: 6000; onTriggered: store.error = "" }
     }
 
-    AskSheet { id: ask; anchors.fill: parent; onAccepted: value => root.answered(value); onClosed: ask.open = false }
+    AskSheet {
+        id: ask
+        anchors.fill: parent
+        onAccepted: value => root.answered(value)
+        onAltChosen: { ask.open = false; root.settle(false); }
+        onClosed: ask.open = false
+    }
     SettingsSheet { id: settings; anchors.fill: parent; rootPath: InkOptions.rootPath; onClosed: settings.open = false }
 
     Shortcut { sequence: "Escape"; onActivated: root.leave() }

@@ -30,7 +30,7 @@ What you type is what the file holds: Markdown characters typed as text (`#tag`,
 | Delete | Move the selected note to the trash (not while typing) |
 | Escape | Leave the field; a second press closes the window |
 
-Each note remembers its own font (default, serif, mono) and size. Notes save a moment after you stop typing, when you switch notes and when the window closes.
+Each note remembers its own font (default, serif, mono) and size. Notes save a moment after you stop typing, when you switch notes and when the window closes. If the file changed outside Ink Notes since you opened it, nothing is written: Ink Notes asks whether to keep your version (written over the file) or reload the file. Until you answer, the note says "Changed on disk, not saved"; Escape or picking another note asks again.
 
 ## Trash
 
