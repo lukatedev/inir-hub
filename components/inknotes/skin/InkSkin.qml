@@ -50,6 +50,10 @@ Singleton {
     readonly property int iconSize: Math.round(body * 1.25)
     readonly property int control: Math.round(body * 2.3)
     readonly property int rowHeight: Math.round(body * 3.2)
+    // Micro-feedback (hover, press, selection, colour): iRiS's feedback easing, Waffle's chrome hover, Material's state change.
+    readonly property int feedbackMs: iris ? IrisStyle.feedbackDuration : waffle ? (Looks.transition.enabled ? Looks.transition.duration.chromeHover : 0) : Appearance.animation.stateChange.duration
+    readonly property int feedbackEasing: iris ? IrisStyle.feedbackEasing : waffle ? Easing.BezierSpline : Appearance.animation.stateChange.type
+    readonly property var feedbackCurve: iris ? [] : waffle ? Looks.transition.easing.bezierCurve.standard : Appearance.animation.stateChange.bezierCurve
     readonly property var variableAxes: iris ? ({}) : waffle ? Looks.font.variableAxes.ui : Appearance.font.variableAxes.main
 
     // Waffle's icon set lacks most editing glyphs: a Material name maps to a Fluent one when there is one.

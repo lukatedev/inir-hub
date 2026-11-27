@@ -14,14 +14,15 @@ Rectangle {
     implicitHeight: Math.round(InkSkin.rowHeight * 0.8)
     radius: InkSkin.radius
     color: root.selected ? InkSkin.rowOn : area.containsMouse ? InkSkin.hover : "transparent"
+    Behavior on color { InkFade {} }
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: InkSkin.gap
         anchors.rightMargin: InkSkin.gap
         spacing: InkSkin.gap
-        InkGlyph { name: root.symbol; color: root.selected ? InkSkin.rowOnInk : InkSkin.muted }
-        InkText { Layout.fillWidth: true; text: root.label; color: root.selected ? InkSkin.rowOnInk : InkSkin.text }
+        InkGlyph { name: root.symbol; color: root.selected ? InkSkin.rowOnInk : InkSkin.muted; Behavior on color { InkFade {} } }
+        InkText { Layout.fillWidth: true; text: root.label; color: root.selected ? InkSkin.rowOnInk : InkSkin.text; Behavior on color { InkFade {} } }
         InkText { visible: root.badge !== ""; text: root.badge; role: "meta"; color: InkSkin.muted }
     }
     MouseArea {
