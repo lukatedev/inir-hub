@@ -13,6 +13,7 @@ Rectangle {
     signal newFolder()
     signal renameFolder(string name)
     signal deleteFolder(string name)
+    signal historyRequested()
     color: PrSkin.side
     radius: PrSkin.cardRadius
 
@@ -61,6 +62,7 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: PrSkin.edge }
+        PaneRow { Layout.fillWidth: true; label: Translation.tr("Undo history"); symbol: "history"; onClicked: root.historyRequested() }
         PaneRow { Layout.fillWidth: true; label: Translation.tr("Open presets folder"); symbol: "open_in_new"; onClicked: Quickshell.execDetached(["xdg-open", root.store.rootDir]) }
     }
     PrMenu { id: menu }

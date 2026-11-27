@@ -22,7 +22,7 @@ Item {
     property string target: ""
     property string followName: ""
     readonly property var preset: store.presetAt(root.current)
-    readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open
+    readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open || historySheet.open
     readonly property bool typing: ask.typing || save.typing || quick.typing
     readonly property string heading: store.selectedFolder === "" ? Translation.tr("All presets") : store.selectedFolder
     focus: true
@@ -34,6 +34,7 @@ Item {
         onGroupsReady: ids => root.groupsRead(ids)
         onDone: root.settled()
     }
+    LookHistory { id: history; store: store }
     Connections {
         target: PresetOptions
         function onRootDirChanged(): void { root.current = ""; store.refresh(); }
@@ -75,7 +76,7 @@ Item {
         if (root.narrow) root.page = "list";
     }
     function leave(): void {
-        if (root.sheetOpen) { ask.open = false; save.open = false; preview.open = false; quick.open = false; }
+        if (root.sheetOpen) { ask.open = false; save.open = false; preview.open = false; quick.open = false; historySheet.open = false; }
         else if (root.typing) root.forceActiveFocus();
         else root.closeRequested();
     }
@@ -185,6 +186,7 @@ Item {
             onNewFolder: root.question("newFolder", "")
             onRenameFolder: name => root.question("renameFolder", name)
             onDeleteFolder: name => root.question("deleteFolder", name)
+            onHistoryRequested: historySheet.open = true
         }
         PresetsPane {
             Layout.fillHeight: true
@@ -209,7 +211,7 @@ Item {
             narrow: root.narrow
             onApplyRequested: groups => store.applyPreset(root.preset.file, PresetOptions.applyWallpaper, groups)
             onPreviewRequested: groups => { preview.open = true; store.previewApply(root.preset.file, PresetOptions.applyWallpaper, groups); }
-            onUndoRequested: store.undo()
+            onUndoRequested: history.undo()
             onUpdateRequested: root.openUpdate()
             onGroupsRequested: root.openEdit()
             onQuickEditRequested: root.openQuick()
@@ -237,7 +239,7 @@ Item {
             width: parent.width - PrSkin.pad
             spacing: PrSkin.gap
             PrText { Layout.fillWidth: true; text: store.message; color: store.ok ? PrSkin.text : PrSkin.danger; wrapMode: Text.Wrap; elide: Text.ElideNone }
-            PrButton { visible: store.ok && store.canUndo; label: Translation.tr("Undo"); symbol: "undo"; enabled: !store.busy; onClicked: store.undo() }
+            PrButton { visible: store.ok && store.canUndo; label: Translation.tr("Undo"); symbol: "undo"; enabled: !store.busy; onClicked: history.undo() }
         }
         MouseArea { anchors.fill: parent; z: -1; onClicked: store.message = "" }
         // Restarted for every new message, so each one gets its full time.
@@ -251,6 +253,7 @@ Item {
     AskSheet { id: ask; anchors.fill: parent; onAccepted: value => root.answered(value); onClosed: ask.open = false }
     SaveSheet { id: save; anchors.fill: parent; onSubmitted: (name, folder, groups) => root.submitted(name, folder, groups); onClosed: save.open = false }
     QuickEditSheet { id: quick; anchors.fill: parent; onSubmitted: edited => root.quickSaved(edited); onClosed: quick.open = false }
+    HistorySheet { id: historySheet; anchors.fill: parent; history: history; store: store; onClosed: historySheet.open = false }
     PreviewSheet { id: preview; anchors.fill: parent; store: store; onClosed: preview.open = false }
 
     Shortcut { sequence: "Escape"; onActivated: root.leave() }

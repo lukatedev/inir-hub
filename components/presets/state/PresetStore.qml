@@ -28,6 +28,8 @@ Item {
     property bool ok: true
     property string previewText: ""
     property bool canUndo: false
+    // The name of the file the last apply imported: inir's snapshot from before it names it.
+    property string lastApply: ""
 
     signal done(bool ok, string message)
     signal groupsReady(var ids)
@@ -336,7 +338,8 @@ Item {
         if (preset === null) { done(false, Translation.tr("Could not read the preset.")); return; }
         root.exportCurrent(look => {
             if (look === null) { done(false, Translation.tr("Could not read the current look.")); return; }
-            const merged = root.rootDir + "/" + Files.WORK + "/apply-" + Date.now() + Files.EXT;
+            const name = "apply-" + Date.now() + Files.EXT;
+            const merged = root.rootDir + "/" + Files.WORK + "/" + name;
             if (!root.writeText(merged, JSON.stringify(Logic.overlay(look, preset, groupIds)))) {
                 root.run(["rm", "-f", "--", merged]);
                 done(false, Translation.tr("Could not write the temporary file."));
@@ -345,12 +348,13 @@ Item {
             const argv = ["inir", "look", "import", merged].concat(withWallpaper ? [] : ["--no-wallpaper"], dry ? ["--dry-run"] : []);
             root.run(argv, (code, out) => {
                 root.run(["rm", "-f", "--", merged]);
+                if (code === 0 && !dry) root.lastApply = name;
                 done(code === 0, code === 0 ? out : Files.firstLine(out));
             });
         });
     }
 
-    // These two are the only ones that change the desktop: the look is imported, or the last snapshot is restored.
+    // The only one here that changes the desktop: the look is imported (LookHistory restores snapshots).
     function applyPreset(file: string, withWallpaper: bool, groupIds: var): void {
         if (!root.begin()) return;
         const info = root.presetAt(file);
@@ -368,14 +372,6 @@ Item {
             if (!ok) { root.finish(false, out || Translation.tr("Could not read the changes.")); return; }
             root.previewText = out.trim() !== "" ? out.trim() : Translation.tr("Nothing would change.");
             root.finish(true, "");
-        });
-    }
-    function undo(): void {
-        if (!root.begin()) return;
-        root.run(["inir", "look", "restore", "1"], (code, out) => {
-            if (code !== 0) { root.finish(false, Files.firstLine(out) || Translation.tr("Could not undo.")); return; }
-            root.canUndo = false;
-            root.finish(true, Translation.tr("The look before the last apply is back."));
         });
     }
 }
