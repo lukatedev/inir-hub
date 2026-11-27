@@ -15,6 +15,9 @@ Singleton {
     readonly property bool iris: Plugins.active === "iris"
     readonly property bool waffle: Plugins.active === "waffle"
 
+    // iRiS lays its panes flush on one surface, the sidebar a step apart, with hairlines between (no nested cards);
+    // Waffle and Material float each pane as a card on the page.
+    readonly property bool flush: iris
     readonly property color page: iris ? IrisStyle.surfaceOpaque : waffle ? Looks.colors.bg0Opaque : Appearance.colors.colLayer2Base
     readonly property color side: iris ? IrisStyle.surfaceHighOpaque : waffle ? Looks.colors.bg1Base : Appearance.colors.colLayer1Base
     readonly property color sheet: iris ? IrisStyle.surfaceHighestOpaque : waffle ? Looks.colors.bg2Base : Appearance.colors.colLayer1Base
@@ -27,6 +30,13 @@ Singleton {
     readonly property color onAccent: iris ? IrisStyle.inkOnAccent : waffle ? Looks.colors.accentFg : Appearance.colors.colOnPrimary
     readonly property color rowOn: iris ? IrisStyle.fillActive : waffle ? Looks.settings.tilePressed : Appearance.colors.colSecondaryContainer
     readonly property color rowOnInk: iris ? IrisStyle.text : waffle ? Looks.colors.fg : Appearance.colors.colOnSecondaryContainer
+    // Where you are: iRiS marks the sidebar's current place as a solid accent row and a list's chosen row with a tint of
+    // the accent (DESIGN.md 4.1); the other families keep their selected row.
+    readonly property color navOn: iris ? IrisStyle.accentFill : rowOn
+    readonly property color navOnInk: iris ? IrisStyle.inkOnAccent : rowOnInk
+    readonly property color listOn: iris ? IrisStyle.selectionFill : rowOn
+    readonly property color listOnInk: iris ? IrisStyle.text : rowOnInk
+    readonly property color field: iris ? IrisStyle.field : plate
     readonly property color danger: iris ? IrisStyle.danger : waffle ? Looks.colors.danger : Appearance.colors.colError
 
     readonly property real d: iris ? IrisStyle.density : 1
@@ -34,6 +44,11 @@ Singleton {
     readonly property int cardRadius: Math.round(iris ? IrisStyle.radiusCard : waffle ? Looks.radius.xLarge : Appearance.rounding.normal)
     // A dialog over the window (iRiS's plate rung).
     readonly property int sheetRadius: iris ? IrisStyle.radiusPlate : cardRadius
+    readonly property int paneRadius: flush ? 0 : cardRadius
+    readonly property real paneGap: flush ? 0 : small
+    readonly property color paneFill: flush ? page : side
+    // A list row (iRiS's row rung).
+    readonly property int rowRadius: iris ? IrisStyle.radiusRow : radius
     readonly property int smallRadius: Math.round(iris ? IrisStyle.radiusRow : waffle ? Looks.radius.medium : Appearance.rounding.verysmall)
     readonly property real small: iris ? IrisStyle.spaceSmall : waffle ? Looks.settings.cardSpacing : Appearance.sizes.spacingSmall
     readonly property real gap: iris ? IrisStyle.cardPad / 2 : waffle ? Looks.settings.cardPadding / 2 : Appearance.sizes.spacingMedium

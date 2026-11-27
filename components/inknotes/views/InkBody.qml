@@ -200,9 +200,10 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: InkSkin.small
-        spacing: InkSkin.small
+        anchors.margins: InkSkin.paneGap
+        spacing: InkSkin.paneGap
         FoldersPane {
+            id: folders
             Layout.fillHeight: true
             Layout.fillWidth: root.narrow
             Layout.preferredWidth: InkSkin.body * 14
@@ -217,6 +218,7 @@ Item {
             onTrashRequested: { root.trashOpen = true; if (root.narrow) root.page = "list"; }
             onSettingsRequested: settings.open = true
         }
+        Rectangle { visible: InkSkin.flush && folders.visible && !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: InkSkin.edge }
         NotesPane {
             id: notes
             Layout.fillHeight: true
@@ -231,6 +233,7 @@ Item {
             onRenameNote: rel => root.question("renameNote", rel)
             onTrashNote: rel => { if (rel === root.current) root.flush(); store.toTrash(rel); }
         }
+        Rectangle { visible: InkSkin.flush && notes.visible && !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: InkSkin.edge }
         TrashView {
             Layout.fillHeight: true
             Layout.fillWidth: true

@@ -58,17 +58,20 @@ InkSheet {
             onPicked: value => InkOptions.set("sort", value)
         }
     }
-    InkText { Layout.fillWidth: true; text: Translation.tr("Keep trashed notes"); role: "label" }
-    InkSelect {
-        current: InkOptions.trashDays
-        fallback: Translation.tr("30 days")
-        options: [
-            { value: 7, label: Translation.tr("7 days") },
-            { value: 30, label: Translation.tr("30 days") },
-            { value: 90, label: Translation.tr("90 days") },
-            { value: 0, label: Translation.tr("Never delete") }
-        ]
-        onPicked: value => InkOptions.set("trashDays", value)
+    RowLayout {
+        Layout.fillWidth: true
+        InkText { Layout.fillWidth: true; text: Translation.tr("Keep trashed notes"); role: "label" }
+        InkSelect {
+            current: InkOptions.trashDays
+            fallback: Translation.tr("30 days")
+            options: [
+                { value: 7, label: Translation.tr("7 days") },
+                { value: 30, label: Translation.tr("30 days") },
+                { value: 90, label: Translation.tr("90 days") },
+                { value: 0, label: Translation.tr("Never delete") }
+            ]
+            onPicked: value => InkOptions.set("trashDays", value)
+        }
     }
     RowLayout {
         Layout.fillWidth: true

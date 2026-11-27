@@ -12,8 +12,8 @@ Rectangle {
     signal emptyRequested()
     signal backRequested()
     property bool narrow: false
-    color: InkSkin.side
-    radius: InkSkin.cardRadius
+    color: InkSkin.paneFill
+    radius: InkSkin.paneRadius
 
     ColumnLayout {
         anchors.fill: parent

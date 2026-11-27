@@ -18,8 +18,8 @@ Rectangle {
     signal newNote()
     signal renameNote(string rel)
     signal trashNote(string rel)
-    color: InkSkin.side
-    radius: InkSkin.cardRadius
+    color: InkSkin.paneFill
+    radius: InkSkin.paneRadius
 
     function focusSearch(): void { search.focusField(); search.selectAll() }
     function clearSearch(): void { search.text = "" }
@@ -66,8 +66,8 @@ Rectangle {
                 readonly property bool on: root.current === row.modelData.rel
                 width: ListView.view.width
                 height: InkSkin.rowHeight
-                radius: InkSkin.radius
-                color: row.on ? InkSkin.rowOn : area.containsMouse ? InkSkin.hover : "transparent"
+                radius: InkSkin.rowRadius
+                color: row.on ? InkSkin.listOn : area.containsMouse ? InkSkin.hover : "transparent"
                 Behavior on color { InkFade {} }
                 RowLayout {
                     anchors.fill: parent
@@ -77,7 +77,7 @@ Rectangle {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        InkText { Layout.fillWidth: true; text: row.modelData.title; color: row.on ? InkSkin.rowOnInk : InkSkin.text; Behavior on color { InkFade {} } }
+                        InkText { Layout.fillWidth: true; text: row.modelData.title; color: row.on ? InkSkin.listOnInk : InkSkin.text; Behavior on color { InkFade {} } }
                         InkText {
                             Layout.fillWidth: true
                             text: root.when(row.modelData.mtime) + (row.modelData.folder !== "" ? "  ·  " + row.modelData.folder : "")

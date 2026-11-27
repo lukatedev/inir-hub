@@ -18,7 +18,7 @@ Rectangle {
     signal trashRequested()
     signal settingsRequested()
     color: InkSkin.side
-    radius: InkSkin.cardRadius
+    radius: InkSkin.paneRadius
 
     ColumnLayout {
         anchors.fill: parent

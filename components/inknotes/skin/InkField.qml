@@ -16,7 +16,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: InkSkin.radius
-        color: InkSkin.plate
+        color: InkSkin.field
         border.width: input.activeFocus ? 2 : 0
         border.color: InkSkin.accent
     }

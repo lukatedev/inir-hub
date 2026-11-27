@@ -26,8 +26,8 @@ Rectangle {
     signal listToggled()
     signal newNote()
     signal linkRequested()
-    color: InkSkin.side
-    radius: InkSkin.cardRadius
+    color: InkSkin.paneFill
+    radius: InkSkin.paneRadius
 
     function setZoom(percent: int): void { InkOptions.set("zoom", Math.max(80, Math.min(200, percent))) }
     function zoomBy(direction: int): void { root.setZoom(root.percent + direction * 10) }
