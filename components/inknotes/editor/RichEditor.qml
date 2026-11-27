@@ -17,6 +17,8 @@ Item {
     property color selection: palette.highlight
     property color selectionInk: palette.highlightedText
     property color linkInk: palette.link
+    // The scroll thumb (in muted) shows while scrolling, or with quietScroll only under the pointer.
+    property bool quietScroll: false
     // Qt writes text set in a fixed-pitch font as inline code, so a family that is one falls back to the system sans.
     property string fontFamily: "sans-serif"
     property string monoFamily: "monospace"
@@ -296,12 +298,13 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
+            id: bar
             policy: ScrollBar.AsNeeded
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: width / 2
                 color: root.muted
-                opacity: 0.6
+                visible: bar.size < 1 && (root.quietScroll ? bar.hovered || bar.pressed : bar.active)
             }
         }
         function ensure(rect: rect): void {

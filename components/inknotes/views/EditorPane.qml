@@ -170,6 +170,7 @@ Rectangle {
             selection: InkSkin.accent
             selectionInk: InkSkin.onAccent
             linkInk: InkSkin.accent
+            quietScroll: InkSkin.iris
             fontFamily: root.font.family === "serif" ? "serif" : root.font.family === "mono" ? "monospace" : InkSkin.mainFont
             monoFamily: InkSkin.monoFont
             pixelSize: Math.round(InkSkin.body * 1.1 * root.percent / 100 * root.sizeFactor)
