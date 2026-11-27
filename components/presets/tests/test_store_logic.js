@@ -75,6 +75,28 @@ const tests = {
         assert.equal(L.listState(true, false, 2, 0), "emptyFolder");
         assert.equal(L.listState(true, true, 2, 2), "list");
     },
+    "scopeOf keeps one folder, or every folder, by name"() {
+        const presets = [{ name: "b", folder: "W" }, { name: "A", folder: "" }, { name: "c", folder: "W" }];
+        assert.deepEqual(L.scopeOf(presets, "").map(p => p.name), ["A", "b", "c"]);
+        assert.deepEqual(L.scopeOf(presets, "W").map(p => p.name), ["b", "c"]);
+        assert.deepEqual(L.scopeOf(presets, "X"), []);
+        assert.deepEqual(presets.map(p => p.name), ["b", "A", "c"]);
+    },
+    "nextName goes round the names after the last one applied"() {
+        assert.equal(L.nextName(["A", "b", "c"], "b"), "c");
+        assert.equal(L.nextName(["A", "b", "c"], "C"), "A");
+        assert.equal(L.nextName(["A", "b", "c"], "gone"), "A");
+        assert.equal(L.nextName(["A", "b", "c"], ""), "A");
+        assert.equal(L.nextName([], "A"), "");
+    },
+    "randomName never repeats the last one when there is another"() {
+        assert.equal(L.randomName(["A", "b"], "a", 0), "b");
+        assert.equal(L.randomName(["A", "b"], "a", 0.99), "b");
+        assert.equal(L.randomName(["A", "b", "c"], "b", 0.5), "c");
+        assert.equal(L.randomName(["A", "b", "c"], "b", 0), "A");
+        assert.equal(L.randomName(["A"], "A", 0.3), "A");
+        assert.equal(L.randomName([], "A", 0.3), "");
+    },
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");

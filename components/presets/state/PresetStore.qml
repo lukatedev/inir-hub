@@ -33,6 +33,7 @@ Item {
 
     signal done(bool ok, string message)
     signal groupsReady(var ids)
+    signal applied(string name)
 
     function presetAt(file: string): var {
         return root.presets.find(p => p.file === file) ?? null;
@@ -362,6 +363,7 @@ Item {
         root.importMerged(file, withWallpaper, false, groupIds, (ok, out) => {
             if (!ok) { root.finish(false, out || Translation.tr("Could not apply the preset.")); return; }
             root.canUndo = true;
+            root.applied(info.name);
             root.finish(true, Translation.tr("Applied %1.").arg(info.name));
         });
     }

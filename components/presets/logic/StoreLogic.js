@@ -114,10 +114,37 @@ function listState(loaded, failed, total, shown) {
     return total === 0 ? "empty" : "emptyFolder";
 }
 
+// The presets next() and random() choose from: the ones in folder ("" for every folder), by name.
+function scopeOf(presets, folder) {
+    return presets.filter(function (p) { return folder === "" || p.folder === folder; }).slice().sort(byName);
+}
+
+// The name after last in names (wrapping round), or the first when last is not there; "" when names is empty.
+function nextName(names, last) {
+    if (names.length === 0)
+        return "";
+    var key = String(last).toLowerCase();
+    var at = -1;
+    for (var i = 0; i < names.length; i += 1) {
+        if (names[i].toLowerCase() === key)
+            at = i;
+    }
+    return names[(at + 1) % names.length];
+}
+
+// A name of names picked with r (0 <= r < 1), never last again when there is another; "" when names is empty.
+function randomName(names, last, r) {
+    var key = String(last).toLowerCase();
+    var pool = names.length > 1 ? names.filter(function (n) { return n.toLowerCase() !== key; }) : names;
+    if (pool.length === 0)
+        return "";
+    return pool[Math.min(pool.length - 1, Math.floor(r * pool.length))];
+}
+
 function firstLine(text) {
     const lines = String(text).split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l !== ""; });
     return lines.length > 0 ? lines[0] : "";
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, firstLine };
+    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, scopeOf, nextName, randomName, firstLine };

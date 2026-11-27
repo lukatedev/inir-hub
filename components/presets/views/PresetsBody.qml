@@ -5,12 +5,15 @@ import qs.services
 import "../skin"
 import "../state"
 import "../logic/PresetLogic.js" as Logic
+import "../logic/StoreLogic.js" as Files
 
 // The whole window: three panes, the questions, the sheets and Escape.
 Item {
     id: root
+    // What IPC asked for: "apply" (requestedName), "next" or "random"; "" for nothing.
+    property string requestedKind: ""
     property string requestedName: ""
-    // The name already answered: the owner of requestedName clears it a turn later, and a change of the folder in between must not apply it twice.
+    // The request already answered: the owner clears it a turn later, and a change of the folder in between must not apply it twice.
     property string served: ""
     signal requestHandled()
     signal closeRequested()
@@ -23,7 +26,7 @@ Item {
     property string followName: ""
     readonly property var preset: store.presetAt(root.current)
     readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open || historySheet.open
-    readonly property bool typing: ask.typing || save.typing || quick.typing
+    readonly property bool typing: ask.typing || save.typing || quick.typing || list.typing
     readonly property string heading: store.selectedFolder === "" ? Translation.tr("All presets") : store.selectedFolder
     focus: true
 
@@ -33,6 +36,7 @@ Item {
         onSelectedFolderChanged: PresetOptions.set("lastFolder", store.selectedFolder)
         onGroupsReady: ids => root.groupsRead(ids)
         onDone: root.settled()
+        onApplied: name => PresetIndex.setLast(name)
     }
     LookHistory { id: history; store: store }
     Connections {
@@ -43,13 +47,14 @@ Item {
         store.selectedFolder = PresetOptions.lastFolder;
         store.refresh();
     }
-    onRequestedNameChanged: {
-        if (root.requestedName === "") root.served = "";
+    onRequestedKindChanged: {
+        if (root.requestedKind === "") root.served = "";
         root.tryRequest();
     }
 
     // After every change: follow a renamed, moved or new preset, and answer an apply asked for by name.
     function settled(): void {
+        if (store.loaded) PresetIndex.setNames(store.presets.map(p => p.name));
         if (root.followName !== "") {
             const found = store.byName(root.followName);
             root.followName = "";
@@ -58,12 +63,22 @@ Item {
         root.tryRequest();
     }
     function tryRequest(): void {
-        const name = root.requestedName;
-        if (name === "" || name === root.served || !store.loaded || store.busy) return;
-        root.served = name;
+        const kind = root.requestedKind;
+        const key = kind + "\t" + root.requestedName;
+        if (kind === "" || key === root.served || !store.loaded || store.busy) return;
+        root.served = key;
         root.requestHandled();
-        const found = store.byName(name);
-        if (found === null) { store.ok = false; store.message = Translation.tr("No preset is named %1.").arg(name); return; }
+        let found = null;
+        if (kind === "apply") {
+            found = store.byName(root.requestedName);
+            if (found === null) { store.ok = false; store.message = Translation.tr("No preset is named %1.").arg(root.requestedName); return; }
+        } else {
+            const scope = Files.scopeOf(store.presets, store.selectedFolder);
+            const names = scope.map(p => p.name);
+            const name = kind === "next" ? Files.nextName(names, PresetIndex.lastApplied) : Files.randomName(names, PresetIndex.lastApplied, Math.random());
+            found = scope.find(p => p.name === name) ?? null;
+            if (found === null) { store.ok = false; store.message = Translation.tr("There are no presets to apply here."); return; }
+        }
         root.select(found.file);
         store.applyPreset(found.file, PresetOptions.applyWallpaper, undefined);
     }
@@ -75,8 +90,24 @@ Item {
         store.selectedFolder = folder;
         if (root.narrow) root.page = "list";
     }
+    // Keyboard: the arrows move through the list, Enter applies, Delete trashes, F2 renames.
+    function move(by: int): void {
+        const shown = list.shown;
+        if (shown.length === 0) return;
+        const at = shown.findIndex(p => p.file === root.current);
+        root.current = shown[at < 0 ? (by > 0 ? 0 : shown.length - 1) : Math.max(0, Math.min(shown.length - 1, at + by))].file;
+    }
+    function applyCurrent(): void {
+        if (root.preset && !store.busy && detail.chosen.length > 0) detail.applyRequested(detail.chosen);
+    }
+    function findFocus(): void {
+        if (quick.open) quick.focusSearch();
+        else if (!root.sheetOpen) { if (root.narrow) root.page = "list"; list.focusSearch(); }
+    }
+
     function leave(): void {
         if (root.sheetOpen) { ask.open = false; save.open = false; preview.open = false; quick.open = false; historySheet.open = false; }
+        else if (list.query !== "") { list.clearSearch(); root.forceActiveFocus(); }
         else if (root.typing) root.forceActiveFocus();
         else root.closeRequested();
     }
@@ -189,6 +220,7 @@ Item {
             onHistoryRequested: historySheet.open = true
         }
         PresetsPane {
+            id: list
             Layout.fillHeight: true
             Layout.fillWidth: root.narrow
             Layout.preferredWidth: PrSkin.body * 22
@@ -198,10 +230,12 @@ Item {
             heading: root.heading
             narrow: root.narrow
             onPicked: file => root.select(file)
+            onNavigate: by => root.move(by)
             onSaveRequested: root.openSave()
             onFoldersRequested: root.page = "folders"
         }
         DetailPane {
+            id: detail
             Layout.fillHeight: true
             Layout.fillWidth: true
             visible: !root.narrow || root.page === "detail"
@@ -257,4 +291,10 @@ Item {
     PreviewSheet { id: preview; anchors.fill: parent; store: store; onClosed: preview.open = false }
 
     Shortcut { sequence: "Escape"; onActivated: root.leave() }
+    Shortcut { sequence: "Ctrl+F"; onActivated: root.findFocus() }
+    Shortcut { sequences: ["Up"]; enabled: !root.sheetOpen && !root.typing; onActivated: root.move(-1) }
+    Shortcut { sequences: ["Down"]; enabled: !root.sheetOpen && !root.typing; onActivated: root.move(1) }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: !root.sheetOpen && !root.typing; onActivated: root.applyCurrent() }
+    Shortcut { sequence: "Delete"; enabled: !root.sheetOpen && !root.typing && root.preset !== null && !store.busy; onActivated: root.question("deletePreset", "") }
+    Shortcut { sequence: "F2"; enabled: !root.sheetOpen && !root.typing && root.preset !== null && !store.busy; onActivated: root.question("renamePreset", "") }
 }

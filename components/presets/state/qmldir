@@ -1,3 +1,4 @@
 singleton PresetOptions 1.0 PresetOptions.qml
+singleton PresetIndex 1.0 PresetIndex.qml
 PresetStore 1.0 PresetStore.qml
 LookHistory 1.0 LookHistory.qml

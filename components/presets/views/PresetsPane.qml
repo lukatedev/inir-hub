@@ -13,13 +13,25 @@ Rectangle {
     property string current: ""
     property string heading: ""
     property bool narrow: false
-    readonly property var shown: root.store.presets.filter(p => root.store.selectedFolder === "" || p.folder === root.store.selectedFolder)
+    property string query: ""
+    readonly property bool typing: search.focused
+    readonly property var shown: root.store.presets.filter(p => (root.store.selectedFolder === "" || p.folder === root.store.selectedFolder)
+        && (root.query === "" || p.name.toLowerCase().indexOf(root.query.trim().toLowerCase()) >= 0))
     readonly property string listState: Files.listState(root.store.loaded, root.store.loadFailed, root.store.presets.length, root.shown.length)
     signal picked(string file)
+    signal navigate(int by)
     signal saveRequested()
     signal foldersRequested()
     color: PrSkin.side
     radius: PrSkin.cardRadius
+
+    function focusSearch(): void { search.focusField(); search.selectAll(); }
+    function clearSearch(): void { search.text = ""; }
+    // The chosen preset stays in view when the keyboard moves to it.
+    onCurrentChanged: {
+        const at = root.shown.findIndex(p => p.file === root.current);
+        if (at >= 0) list.positionViewAtIndex(at, ListView.Contain);
+    }
 
     function groupLabel(id: string): string {
         const group = Logic.GROUPS.find(g => g.id === id);
@@ -39,6 +51,14 @@ Rectangle {
             PrButton { visible: root.narrow; symbol: "arrow_back"; quiet: true; hint: Translation.tr("Folders"); onClicked: root.foldersRequested() }
             PrText { Layout.fillWidth: true; Layout.leftMargin: PrSkin.small; text: root.heading; role: "label" }
             PrButton { label: Translation.tr("Save current look"); symbol: "add"; primary: true; enabled: !root.store.busy; onClicked: root.saveRequested() }
+        }
+        PrField {
+            id: search
+            Layout.fillWidth: true
+            icon: "search"
+            placeholder: Translation.tr("Search presets")
+            onTextChanged: root.query = text
+            onNavigate: by => root.navigate(by)
         }
         PrText {
             visible: root.store.skipped > 0
@@ -106,6 +126,7 @@ Rectangle {
                     text: root.listState === "failed" ? Translation.tr("Could not read the presets folder.")
                         : root.listState === "reading" ? Translation.tr("Reading the presets folder…")
                         : root.listState === "empty" ? Translation.tr("No presets yet. Save current look stores how your desktop looks now.")
+                        : root.query !== "" ? Translation.tr("No preset matches the search.")
                         : Translation.tr("No presets in this folder.")
                 }
                 PrButton {

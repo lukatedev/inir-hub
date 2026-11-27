@@ -8,6 +8,8 @@ Rectangle {
     property string placeholder: ""
     property string icon: ""
     signal accepted()
+    // Up and Down pressed in the field: -1 or 1, for a list the field filters.
+    signal navigate(int by)
     readonly property bool focused: edit.activeFocus
     function focusField(): void { edit.forceActiveFocus() }
     function selectAll(): void { edit.selectAll() }
@@ -42,6 +44,8 @@ Rectangle {
         font.pixelSize: PrSkin.body
         verticalAlignment: TextInput.AlignVCenter
         onAccepted: root.accepted()
+        Keys.onUpPressed: root.navigate(-1)
+        Keys.onDownPressed: root.navigate(1)
         Accessible.name: root.placeholder
     }
 }
