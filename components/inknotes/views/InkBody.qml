@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.modules.common
 import "../skin"
 import "../state"
 import "../logic/NotesLogic.js" as Logic
@@ -26,6 +28,8 @@ Item {
     // changed outside Ink Notes since: then nothing is written until the person chooses.
     property var disk: ""
     property bool conflict: false
+    // A passing word that is not an error (a copy made, a file exported); errors are the store's.
+    property string notice: ""
     readonly property bool sheetOpen: ask.open || settings.open
     readonly property bool typing: notes.typing || ask.typing || settings.typing || editor.editor.edit.activeFocus || editor.editor.raw.activeFocus
     readonly property bool showFolders: root.narrow ? root.page === "folders" : InkOptions.showFolders
@@ -57,6 +61,14 @@ Item {
         printErrors: false
         onSaveFailed: failed = true
         onLoadFailed: failed = true
+    }
+    FileView {
+        id: exportFile
+        property bool failed: false
+        preload: false
+        blockWrites: true
+        printErrors: false
+        onSaveFailed: failed = true
     }
     onTrashOpenChanged: if (root.trashOpen) store.refreshTrash()
 
@@ -139,6 +151,26 @@ Item {
         root.trashOpen = false;
         if (root.narrow) root.page = "list";
     }
+    // The open note as Markdown: on the clipboard, or as a copy in a file the person names.
+    function copyNote(): void {
+        if (root.current === "") return;
+        Quickshell.clipboardText = editor.editor.markdown();
+        root.notice = Translation.tr("Copied as Markdown.");
+    }
+    function exportTo(raw: string): void {
+        const path = Logic.exportPath(raw, Directories.homePath);
+        if (path === "" || path === store.path(root.current)) { store.fail(Translation.tr("Use an absolute path to a file, without \"..\".")); return; }
+        const text = editor.editor.markdown();
+        store.run(["test", "-e", path], code => {
+            if (code === 0) { store.fail(Translation.tr("A file with that name already exists there.")); return; }
+            exportFile.failed = false;
+            exportFile.path = path;
+            exportFile.setText(text);
+            if (exportFile.failed) store.fail(Translation.tr("Could not export the note."));
+            else root.notice = Translation.tr("Exported to %1").arg(path);
+            exportFile.path = "";
+        });
+    }
     function toggleFolders(): void { InkOptions.set("showFolders", !InkOptions.showFolders) }
     function toggleList(): void { InkOptions.set("showList", !InkOptions.showList) }
     function leave(): void {
@@ -160,6 +192,8 @@ Item {
             renameNote: [Translation.tr("Rename note"), "", true, Logic.titleOf(target), Translation.tr("Rename"), false],
             emptyTrash: [Translation.tr("Empty trash"), Translation.tr("Everything in the trash is deleted for good."), false, "", Translation.tr("Empty trash"), true],
             link: [Translation.tr("Link"), "", true, "https://", Translation.tr("Add link"), false],
+            exportNote: [Translation.tr("Export a copy"), Translation.tr("Writes this note as a Markdown file at the path below. The note itself stays where it is."), true,
+                Directories.documentsPath + "/" + Logic.titleOf(root.current) + ".md", Translation.tr("Export"), false],
             conflict: [Translation.tr("This note changed on disk"), Translation.tr("It was changed outside Ink Notes after you opened it. Keep your version to write it over the file, or reload the file and drop your changes."), false, "", Translation.tr("Keep my version"), false]
         }[kind];
         ask.title = q[0]; ask.message = q[1]; ask.field = q[2]; ask.value = q[3]; ask.action = q[4]; ask.danger = q[5];
@@ -177,6 +211,7 @@ Item {
         else if (kind === "emptyTrash") store.emptyTrash();
         else if (kind === "link") { if (text !== "") editor.editor.link(text); editor.editor.focusEditor(); }
         else if (kind === "conflict") root.settle(true);
+        else if (kind === "exportNote") root.exportTo(text);
     }
 
     Component.onCompleted: {
@@ -260,6 +295,8 @@ Item {
             onListToggled: root.toggleList()
             onNewNote: root.newNote()
             onLinkRequested: root.question("link", "")
+            onCopyRequested: root.copyNote()
+            onExportRequested: root.question("exportNote", "")
             Connections {
                 target: editor.editor
                 function onEdited(): void {
@@ -272,7 +309,9 @@ Item {
     }
 
     Rectangle {
-        visible: store.error !== ""
+        id: toast
+        readonly property bool failure: store.error !== ""
+        visible: store.error !== "" || root.notice !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: InkSkin.pad
@@ -280,10 +319,10 @@ Item {
         height: errorText.implicitHeight + InkSkin.gap * 2
         radius: InkSkin.smallRadius
         color: InkSkin.sheet
-        border.color: InkSkin.danger
-        InkText { id: errorText; anchors.centerIn: parent; width: parent.width - InkSkin.pad; text: store.error; color: InkSkin.danger; wrapMode: Text.Wrap }
-        MouseArea { anchors.fill: parent; onClicked: store.error = "" }
-        Timer { running: store.error !== ""; interval: 6000; onTriggered: store.error = "" }
+        border.color: toast.failure ? InkSkin.danger : InkSkin.edge
+        InkText { id: errorText; anchors.centerIn: parent; width: parent.width - InkSkin.pad; text: toast.failure ? store.error : root.notice; color: toast.failure ? InkSkin.danger : InkSkin.text; wrapMode: Text.Wrap; onTextChanged: toastLater.restart() }
+        MouseArea { anchors.fill: parent; onClicked: { store.error = ""; root.notice = ""; } }
+        Timer { id: toastLater; running: toast.visible; interval: 6000; onTriggered: { store.error = ""; root.notice = ""; } }
     }
 
     AskSheet {
@@ -320,5 +359,6 @@ Item {
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: root.current !== ""; onActivated: editor.zoomBy(1) }
     Shortcut { sequence: "Ctrl+-"; enabled: root.current !== ""; onActivated: editor.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+Shift+M"; enabled: root.current !== ""; onActivated: editor.toggleRaw() }
+    Shortcut { sequence: "Ctrl+Shift+C"; enabled: root.current !== "" && !root.sheetOpen; onActivated: root.copyNote() }
     Shortcut { sequence: "Ctrl+Shift+T"; onActivated: InkOptions.set("showToolbar", !InkOptions.showToolbar) }
 }

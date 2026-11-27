@@ -3,6 +3,11 @@ const L = require("./load")("NotesLogic.js");
 let n = 0;
 const t = (name, fn) => { fn(); n++; };
 
+t("exportPath", () => {
+    assert.equal(L.exportPath(" /tmp/a ", "/h"), "/tmp/a.md");
+    assert.equal(L.exportPath("~/Notes/b.MD", "/h/"), "/h/Notes/b.MD");
+    ["", "a.md", "/tmp/", "/tmp/../etc/x", "/a//b", "/a/./b", "/a\nb"].forEach(p => assert.equal(L.exportPath(p, "/h"), "", p));
+});
 t("cleanName", () => {
     [["  My / note.md ", "My note"], [".hidden", ""], ["..", ""], ["   ", ""], ["a".repeat(121), ""], ["Notas del día", "Notas del día"]]
         .forEach(([raw, clean]) => assert.equal(L.cleanName(raw), clean));

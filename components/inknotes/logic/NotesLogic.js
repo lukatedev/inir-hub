@@ -23,6 +23,15 @@ function validRoot(path) {
     return p.indexOf("//") < 0 && p.indexOf("\n") < 0;
 }
 
+// Where to export a copy: an absolute path (or one under ~/) to a file, without "..", ending in .md; "" when unusable.
+function exportPath(raw, home) {
+    var p = String(raw || "").trim();
+    if (p.indexOf("~/") === 0) p = home.replace(/\/+$/, "") + p.slice(1);
+    if (p.length < 2 || p[0] !== "/" || p[p.length - 1] === "/" || /[\u0000-\u001f]/.test(p)) return "";
+    if (p.split("/").some(function (s) { return s === ".." || s === "."; }) || p.indexOf("//") >= 0) return "";
+    return /\.md$/i.test(p) ? p : p + ".md";
+}
+
 function rootFor(location, custom, documents, state) {
     if (location === "hidden") return state + "/inknotes";
     if (location === "custom" && validRoot(custom)) return custom.replace(/\/+$/, "");

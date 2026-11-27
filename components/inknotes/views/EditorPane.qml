@@ -26,6 +26,8 @@ Rectangle {
     signal listToggled()
     signal newNote()
     signal linkRequested()
+    signal copyRequested()
+    signal exportRequested()
     color: InkSkin.paneFill
     radius: InkSkin.paneRadius
 
@@ -82,6 +84,11 @@ Rectangle {
                         + (root.saveState === "saving" ? Translation.tr("Saving…") : root.saveState === "failed" ? Translation.tr("Could not save")
                             : root.saveState === "conflict" ? Translation.tr("Changed on disk, not saved") : Translation.tr("Saved"))
                 }
+            }
+            InkButton {
+                id: more
+                visible: root.has; symbol: "more_horiz"; quiet: true; hint: Translation.tr("More")
+                onClicked: noteMenu.open(more, Qt.point(more.width / 2, more.height))
             }
             InkButton {
                 visible: root.has; symbol: "build"; quiet: true; toggled: InkOptions.showToolbar
@@ -194,5 +201,12 @@ Rectangle {
             InkButton { Layout.alignment: Qt.AlignHCenter; label: Translation.tr("New note"); symbol: "add"; primary: !root.listShown; onClicked: root.newNote() }
             Item { Layout.fillHeight: true }
         }
+    }
+    InkMenu {
+        id: noteMenu
+        model: [
+            { text: Translation.tr("Copy as Markdown (Ctrl+Shift+C)"), iconName: "content_copy", action: () => root.copyRequested() },
+            { text: Translation.tr("Export a copy…"), iconName: "file_export", action: () => root.exportRequested() }
+        ]
     }
 }
