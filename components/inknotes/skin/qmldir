@@ -10,3 +10,4 @@ InkSheet 1.0 InkSheet.qml
 InkGroup 1.0 InkGroup.qml
 InkShadow 1.0 InkShadow.qml
 InkFade 1.0 InkFade.qml
+InkSegmented 1.0 InkSegmented.qml

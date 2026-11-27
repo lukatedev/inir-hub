@@ -17,7 +17,9 @@ InkSheet {
     onOpenChanged: if (root.open) { custom.text = InkOptions.customPath; root.customInvalid = false }
 
     InkText { Layout.fillWidth: true; text: Translation.tr("Notes location"); role: "label" }
-    InkSelect {
+    InkSegmented {
+        Layout.fillWidth: true
+        hint: Translation.tr("Notes location")
         current: InkOptions.location
         options: [
             { value: "documents", label: Translation.tr("Documents folder") },
@@ -45,12 +47,16 @@ InkSheet {
     }
     InkText { Layout.fillWidth: true; wrapMode: Text.Wrap; role: "meta"; color: InkSkin.muted; text: root.rootPath + "\n" + Translation.tr("Changing the location does not move your notes.") }
 
-    InkText { Layout.fillWidth: true; text: Translation.tr("Sort notes by"); role: "label" }
-    InkSelect {
-        current: InkOptions.sort
-        fallback: Translation.tr("Last edited")
-        options: [{ value: "edited", label: Translation.tr("Last edited") }, { value: "title", label: Translation.tr("Title") }]
-        onPicked: value => InkOptions.set("sort", value)
+    RowLayout {
+        Layout.fillWidth: true
+        InkText { Layout.fillWidth: true; text: Translation.tr("Sort notes by"); role: "label" }
+        InkSegmented {
+            Layout.preferredWidth: item ? (item.fitWidth ?? item.implicitWidth) : 0
+            hint: Translation.tr("Sort notes by")
+            current: InkOptions.sort
+            options: [{ value: "edited", label: Translation.tr("Last edited") }, { value: "title", label: Translation.tr("Title") }]
+            onPicked: value => InkOptions.set("sort", value)
+        }
     }
     InkText { Layout.fillWidth: true; text: Translation.tr("Keep trashed notes"); role: "label" }
     InkSelect {
