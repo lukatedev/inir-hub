@@ -14,6 +14,9 @@ Rectangle {
     property string heading: ""
     readonly property bool searching: root.store.query.trim() !== ""
     readonly property bool typing: search.focused
+    // The keyboard in the list: Up and Down move a cursor over the notes, which Enter, F2 and Delete act on.
+    readonly property bool keyed: list.activeFocus
+    readonly property string highlighted: list.currentIndex >= 0 && list.currentIndex < list.count ? root.store.listed[list.currentIndex].rel : ""
     signal picked(string rel)
     signal newNote()
     signal renameNote(string rel)
@@ -21,6 +24,13 @@ Rectangle {
     color: InkSkin.paneFill
     radius: InkSkin.paneRadius
 
+    function step(delta: int): void {
+        if (list.count === 0) return;
+        const at = list.currentIndex >= 0 ? list.currentIndex : root.store.listed.findIndex(n => n.rel === root.current);
+        list.currentIndex = at < 0 ? 0 : Math.max(0, Math.min(list.count - 1, at + delta));
+        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+        list.forceActiveFocus();
+    }
     function focusSearch(): void { search.focusField(); search.selectAll() }
     function clearSearch(): void { search.text = "" }
     function when(ms: double): string {
@@ -58,17 +68,23 @@ Rectangle {
             clip: true
             spacing: 2
             model: root.store.listed
+            currentIndex: -1
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
             ScrollBar.vertical: InkScrollBar {}
             delegate: Rectangle {
                 id: row
                 required property var modelData
                 readonly property bool pinned: InkOptions.pins.indexOf(row.modelData.rel) >= 0
                 readonly property bool on: root.current === row.modelData.rel
+                required property int index
                 width: ListView.view.width
                 height: InkSkin.rowHeight
                 radius: InkSkin.rowRadius
                 color: row.on ? InkSkin.listOn : area.containsMouse ? InkSkin.hover : "transparent"
                 Behavior on color { InkFade {} }
+                border.width: list.activeFocus && list.currentIndex === row.index ? 1 : 0
+                border.color: InkSkin.accent
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: InkSkin.gap
@@ -92,7 +108,7 @@ Rectangle {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
-                        if (mouse.button === Qt.LeftButton) { root.picked(row.modelData.rel); return; }
+                        if (mouse.button === Qt.LeftButton) { list.currentIndex = row.index; root.picked(row.modelData.rel); return; }
                         const rel = row.modelData.rel;
                         noteMenu.model = [
                             { text: row.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"), iconName: "push_pin", action: () => InkOptions.togglePin(rel) },

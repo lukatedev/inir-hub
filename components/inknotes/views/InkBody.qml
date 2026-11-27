@@ -301,7 +301,20 @@ Item {
         sequence: "Ctrl+F"; enabled: !root.sheetOpen
         onActivated: { if (root.narrow) root.page = "list"; else if (!InkOptions.showList) root.toggleList(); root.trashOpen = false; notes.focusSearch(); }
     }
-    Shortcut { sequence: "Delete"; enabled: !root.typing && !root.sheetOpen && root.current !== ""; onActivated: { root.flush(); store.toTrash(root.current); } }
+    // The note the keys act on: the one under the list's cursor while the list has the keyboard, else the open one.
+    readonly property string keyTarget: notes.keyed && notes.highlighted !== "" ? notes.highlighted : root.current
+    readonly property bool keysFree: !root.typing && !root.sheetOpen
+    Shortcut { sequence: "Up"; enabled: root.keysFree && notes.visible; onActivated: notes.step(-1) }
+    Shortcut { sequence: "Down"; enabled: root.keysFree && notes.visible; onActivated: notes.step(1) }
+    Shortcut {
+        sequences: ["Return", "Enter"]; enabled: root.keysFree && notes.keyed && notes.highlighted !== ""
+        onActivated: { root.select(notes.highlighted); if (root.current === notes.highlighted) editor.editor.focusEditor(); }
+    }
+    Shortcut { sequence: "F2"; enabled: root.keysFree && root.keyTarget !== ""; onActivated: root.question("renameNote", root.keyTarget) }
+    Shortcut {
+        sequence: "Delete"; enabled: root.keysFree && root.keyTarget !== ""
+        onActivated: { const rel = root.keyTarget; if (rel === root.current) root.flush(); store.toTrash(rel); }
+    }
     Shortcut { sequence: "Ctrl+\\"; onActivated: root.toggleFolders() }
     Shortcut { sequences: ["Ctrl+Shift+\\", "Ctrl+|"]; onActivated: root.toggleList() }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: root.current !== ""; onActivated: editor.zoomBy(1) }
