@@ -8,8 +8,8 @@ const source = fs.readFileSync(logicPath, "utf8");
 const logicModule = { exports: {} };
 // Strip the QML directive and run the same library code in Node.
 vm.compileFunction(source.replace(/^\.pragma library\r?\n/, ""), ["module"], { filename: logicPath })(logicModule);
-const { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, overlay, flatten, setValue, removeValue, parseValue, slug, uniqueName, parsePreset } = logicModule.exports;
-const { keptPaths } = logicModule.exports;
+const { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, overlay, flatten, setValue, removeValue, slug, uniqueName, parsePreset } = logicModule.exports;
+const { keptPaths, bringBack, applyEdits } = logicModule.exports;
 
 function makeLook(config, extra = {}) {
     return { inirLook: 1, made: "2099-01-01T00:00:00Z", config, ...extra };
@@ -249,16 +249,45 @@ const tests = {
         assert.deepEqual(removeValue(makeLook({ a: { b: { c: 1 } } }), ["a", "b", "c"]).config, {});
     },
 
-    "parses typed values from text"() {
-        assert.deepEqual(parseValue("number", " 4.5 "), { ok: true, value: 4.5 });
-        assert.equal(parseValue("number", "").ok, false);
-        assert.equal(parseValue("number", "12px").ok, false);
-        assert.equal(parseValue("number", "Infinity").ok, false);
-        assert.deepEqual(parseValue("string", ""), { ok: true, value: "" });
-        assert.deepEqual(parseValue("bool", "false"), { ok: true, value: false });
-        assert.equal(parseValue("bool", "yes").ok, false);
-        assert.deepEqual(parseValue("json", "[1]"), { ok: true, value: [1] });
-        assert.equal(parseValue("json", "[1").ok, false);
+    "overlay applies only the chosen groups of the preset"() {
+        const current = makeLook({ material: { bar: { height: 30 }, dock: { height: 50 } } }, { wallpaper: { path: "/now.png" } });
+        const preset = makeLook({ material: { bar: { height: 44 }, dock: { height: 70 } } }, { presetGroups: ["bar", "dock", "wallpaper"], wallpaper: { path: "/p.png" } });
+        const some = overlay(current, preset, ["dock"]);
+        assert.equal(some.config.material.bar.height, 30);
+        assert.equal(some.config.material.dock.height, 70);
+        assert.equal(some.wallpaper.path, "/now.png");
+        // A group the preset does not hold is not applied even when asked for.
+        const asked = overlay(current, makeLook({}, { presetGroups: ["bar"] }), ["dock", "bar"]);
+        assert.equal(asked.config.material.dock.height, 50);
+        assert.equal(asked.config.material.bar, undefined);
+        assert.deepEqual(overlay(current, preset, undefined), overlay(current, preset));
+        assert.equal(overlay(current, preset, []).config.material.dock.height, 50);
+    },
+
+    "bringBack takes a kept setting from the current look, or drops it from the kept list"() {
+        const preset = makeLook({ material: { bar: { height: 44 } } }, { presetKeep: ["material.dock.height", "material.bar.bottom"] });
+        const current = makeLook({ material: { dock: { height: 61 } } });
+        const back = bringBack(preset, ["material", "dock", "height"], current);
+        assert.equal(back.config.material.dock.height, 61);
+        assert.deepEqual(back.presetKeep, ["material.bar.bottom"]);
+        const gone = bringBack(back, ["material", "bar", "bottom"], current);
+        assert.equal(gone.presetKeep, undefined);
+        assert.equal(gone.config.material.bar.bottom, undefined);
+        assert.deepEqual(preset.presetKeep, ["material.dock.height", "material.bar.bottom"]);
+    },
+
+    "applyEdits sets, removes and brings back settings"() {
+        const preset = makeLook({ material: { bar: { height: 44, bottom: true } } }, { presetKeep: ["material.dock.height"] });
+        const current = makeLook({ material: { dock: { height: 61 } } });
+        const out = applyEdits(preset, {
+            "material.bar.height": { path: ["material", "bar", "height"], value: 50 },
+            "material.bar.bottom": { path: ["material", "bar", "bottom"], removed: true },
+            "material.dock.height": { path: ["material", "dock", "height"], back: true }
+        }, current);
+        assert.deepEqual(out.config.material, { bar: { height: 50 }, dock: { height: 61 } });
+        assert.deepEqual(out.presetKeep, ["material.bar.bottom"]);
+        assert.deepEqual(applyEdits(preset, {}, null), preset);
+        assert.equal(preset.config.material.bar.height, 44);
     },
 
     "makes filename slugs and resolves name collisions"() {

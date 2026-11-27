@@ -23,7 +23,7 @@ Item {
     property string followName: ""
     readonly property var preset: store.presetAt(root.current)
     readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open
-    readonly property bool typing: ask.typing || save.typing
+    readonly property bool typing: ask.typing || save.typing || quick.typing
     readonly property string heading: store.selectedFolder === "" ? Translation.tr("All presets") : store.selectedFolder
     focus: true
 
@@ -148,9 +148,17 @@ Item {
         quick.preset = loaded;
         quick.open = true;
     }
-    function quickSaved(edited: var): void {
+    // A setting brought back takes its value from the current look, which is read first then.
+    function quickSaved(edits: var): void {
         quick.open = false;
-        if (root.preset) store.saveEdited(root.preset.file, edited);
+        if (!root.preset) return;
+        const file = root.preset.file;
+        const preset = quick.preset;
+        if (!Object.keys(edits).some(k => edits[k].back)) { store.saveEdited(file, Logic.applyEdits(preset, edits, null)); return; }
+        store.exportCurrent((look, reason) => {
+            if (look === null) { store.ok = false; store.message = reason; return; }
+            store.saveEdited(file, Logic.applyEdits(preset, edits, look));
+        });
     }
     function groupsRead(ids: var): void {
         if (!save.open || !save.reading) return;

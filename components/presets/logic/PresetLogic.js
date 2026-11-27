@@ -163,14 +163,16 @@ function deletePath(config, path) {
 
 // The current look with the preset's groups laid over it; everything else stays as it is now. A group is applied whole:
 // a setting it lacks goes back to inir's default (look files hold only settings that differ from the defaults), except
-// the settings in presetKeep, which keep their current value.
-function overlay(currentLook, preset) {
+// the settings in presetKeep, which keep their current value. groupIds, when given, limits the apply to those of the
+// preset's groups.
+function overlay(currentLook, preset, groupIds) {
     const result = JSON.parse(JSON.stringify(currentLook));
     delete result.presetName;
     delete result.presetKeep;
     if (!isObject(result.config))
         result.config = {};
-    const ids = ownValue(preset, "presetGroups");
+    const saved = ownValue(preset, "presetGroups");
+    const ids = Array.isArray(saved) && Array.isArray(groupIds) ? saved.filter(id => groupIds.includes(id)) : saved;
     for (const group of GROUPS) {
         if (!Array.isArray(ids) || !ids.includes(group.id))
             continue;
@@ -222,6 +224,12 @@ function overlay(currentLook, preset) {
 
 function cloneValue(value) {
     return JSON.parse(JSON.stringify(value));
+}
+
+// The id of the group a dotted config path belongs to, or "".
+function groupOf(text) {
+    const index = groupIndexOf(text);
+    return index < 0 ? "" : GROUPS[index].id;
 }
 
 function groupIndexOf(text) {
@@ -282,22 +290,30 @@ function removeValue(preset, path) {
     return withKept(result, keptPaths(result).concat([path.join(".")]));
 }
 
-function parseValue(kind, text) {
-    if (kind === "string")
-        return { ok: true, value: text };
-    if (kind === "number") {
-        const value = Number(text);
-        return text.trim() !== "" && isFinite(value) ? { ok: true, value: value } : { ok: false, value: undefined };
-    }
-    if (kind === "bool") {
-        const value = text.trim();
-        return value === "true" || value === "false" ? { ok: true, value: value === "true" } : { ok: false, value: undefined };
-    }
-    try {
-        return { ok: true, value: JSON.parse(text) };
-    } catch (error) {
-        return { ok: false, value: undefined };
-    }
+// A copy of the preset that no longer keeps path as it is: it takes the value the current look has, or (when the
+// current look leaves it at the default) drops it from presetKeep so applying resets it to the default again.
+function bringBack(preset, path, currentLook) {
+    const value = readPath(ownValue(currentLook, "config"), path);
+    if (value !== undefined)
+        return setValue(preset, path, value);
+    const text = path.join(".");
+    return withKept(cloneValue(preset), keptPaths(preset).filter(t => t !== text));
+}
+
+// The preset with Quick edit's changes made, by dotted path: { path, value } sets, { path, removed } keeps the setting
+// as it is on the desktop, { path, back } brings a kept one back from currentLook (needed only then).
+function applyEdits(preset, edits, currentLook) {
+    let out = preset;
+    Object.keys(edits).sort().forEach(text => {
+        const e = edits[text];
+        if (e.removed)
+            out = removeValue(out, e.path);
+        else if (e.back)
+            out = bringBack(out, e.path, currentLook);
+        else
+            out = setValue(out, e.path, e.value);
+    });
+    return out;
 }
 
 function slug(name) {
@@ -330,4 +346,4 @@ function parsePreset(text) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, parseValue, slug, uniqueName, parsePreset };
+    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, bringBack, applyEdits, groupOf, slug, uniqueName, parsePreset };

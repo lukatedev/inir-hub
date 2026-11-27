@@ -1,68 +1,67 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.services
 import "../skin"
 import "../logic/PresetLogic.js" as Logic
+import "../logic/QuickCatalog.js" as Catalog
 
-// Change or remove single settings of a preset without saving the whole look again.
+// The settings inside a preset as a Settings page: named rows by section, every other setting under More settings,
+// and the settings the preset keeps as they are. Changes are saved together; the whole look is not saved again.
 PrSheet {
     id: root
     property var preset: null
-    property var rows: []
-    // Changed settings by dotted path: { raw, value, valid, removed }.
+    // QuickCatalog.build, with the words translated.
+    property var built: ({ curated: [], more: [], kept: [] })
+    // Changed settings by dotted path: { path, value, valid, raw, removed, back }.
     property var edits: ({})
     property string query: ""
-    readonly property var shownRows: root.rows.filter(row => root.query === "" || row.text.toLowerCase().indexOf(root.query.toLowerCase()) >= 0)
+    property bool moreOpen: false
+    readonly property var sectionLabels: {
+        const out = {};
+        Catalog.SECTIONS.forEach(s => out[s.id] = Translation.tr(s.label));
+        return out;
+    }
+    readonly property var items: Catalog.arrange(root.built, root.query, root.moreOpen, root.sectionLabels)
     readonly property int changedCount: Object.keys(root.edits).length
-    readonly property bool valid: Object.keys(root.edits).every(key => root.edits[key].removed === true || root.edits[key].valid === true)
-    signal submitted(var preset)
+    readonly property bool valid: Object.keys(root.edits).every(key => root.edits[key].valid !== false)
+    readonly property bool typing: search.focused
+    signal submitted(var edits)
 
-    cardWidth: PrSkin.body * 56
+    cardWidth: PrSkin.body * 50
     title: Translation.tr("Quick edit")
 
+    function focusSearch(): void { search.focusField() }
     onOpenChanged: {
         if (!root.open) return;
-        root.rows = root.preset ? Logic.flatten(root.preset) : [];
         root.edits = ({});
+        root.moreOpen = false;
         search.text = "";
+        root.built = root.preset ? root.translated(root.preset) : ({ curated: [], more: [], kept: [] });
     }
-
-    function groupLabel(id: string): string {
-        const group = Logic.GROUPS.find(g => g.id === id);
-        return group ? Translation.tr(group.label) : Translation.tr("Other");
-    }
-    function setEdit(entry: var, raw: string, value: var, valid: bool): void {
-        const next = Object.assign({}, root.edits);
-        if (valid && value === entry.value) delete next[entry.text];
-        else next[entry.text] = { raw: raw, value: value, valid: valid, removed: false };
-        root.edits = next;
-    }
-    function remove(entry: var): void {
-        const next = Object.assign({}, root.edits);
-        next[entry.text] = { raw: "", value: undefined, valid: true, removed: true };
-        root.edits = next;
-    }
-    function revert(entry: var): void {
-        const next = Object.assign({}, root.edits);
-        delete next[entry.text];
-        root.edits = next;
-    }
-    function result(): var {
-        let out = root.preset;
-        root.rows.forEach(row => {
-            const edit = root.edits[row.text];
-            if (edit === undefined) return;
-            out = edit.removed ? Logic.removeValue(out, row.path) : Logic.setValue(out, row.path, edit.value);
-        });
+    function translated(preset: var): var {
+        const saved = Array.isArray(preset.presetGroups) ? preset.presetGroups : Logic.groupsPresent(preset);
+        const out = Catalog.build(Logic.flatten(preset), saved, typeof preset.family === "string" ? preset.family : "", Logic.keptPaths(preset), Logic.groupOf);
+        out.curated.forEach(r => { r.label = Translation.tr(r.label); r.hint = r.hint !== "" ? Translation.tr(r.hint) : ""; r.sectionLabel = root.sectionLabels[r.section]; });
+        out.kept.forEach(r => { if (r.curated) r.label = Translation.tr(r.label); });
         return out;
+    }
+    function put(text: string, change: var): void {
+        const next = Object.assign({}, root.edits);
+        if (change === null) delete next[text]; else next[text] = change;
+        root.edits = next;
+    }
+    function setEdit(row: var, value: var, valid: bool, raw: string): void {
+        const same = valid && JSON.stringify(value) === JSON.stringify(row.value);
+        root.put(row.text, same ? null : { path: row.path, value: value, valid: valid, raw: raw, removed: false, back: false });
     }
 
     PrText {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: PrSkin.muted
-        text: Translation.tr("Change a value, or remove a setting so applying the preset leaves it as it is on your desktop.")
+        text: Translation.tr("Change what this preset sets. Remove a setting to leave it as you have it when the preset is applied.")
     }
     PrField {
         id: search
@@ -74,30 +73,80 @@ PrSheet {
     ListView {
         id: list
         Layout.fillWidth: true
-        Layout.preferredHeight: PrSkin.body * 24
+        Layout.preferredHeight: PrSkin.body * 28
         clip: true
-        model: root.shownRows
+        spacing: 2
+        model: root.items
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: PrScrollBar {}
-        delegate: QuickEditRow {
+        delegate: Loader {
             id: item
             required property var modelData
-            width: ListView.view.width
-            entry: item.modelData
-            edit: root.edits[item.modelData.text]
-            groupLabel: root.groupLabel(item.modelData.group)
-            onEdited: (raw, value, valid) => root.setEdit(item.modelData, raw, value, valid)
-            onRemoveRequested: root.remove(item.modelData)
-            onRevertRequested: root.revert(item.modelData)
+            width: ListView.view.width - PrSkin.gap * 1.5
+            sourceComponent: ({ header: header, more: moreToggle, keptHeader: keptHeader, kept: keptRow })[item.modelData.type] ?? settingRow
+            Component {
+                id: header
+                PrText { topPadding: PrSkin.gap; text: item.modelData.title; role: "label" }
+            }
+            Component {
+                id: settingRow
+                QuickEditRow {
+                    row: item.modelData.row
+                    edit: root.edits[item.modelData.row.text]
+                    onEdited: (value, valid, raw) => root.setEdit(item.modelData.row, value, valid, raw)
+                    onRemoveRequested: root.put(item.modelData.row.text, { path: item.modelData.row.path, removed: true, valid: true })
+                    onRevertRequested: root.put(item.modelData.row.text, null)
+                }
+            }
+            Component {
+                id: moreToggle
+                PaneRow {
+                    label: Translation.tr("More settings") + "  ·  " + item.modelData.count
+                    symbol: item.modelData.open ? "expand_less" : "expand_more"
+                    onClicked: root.moreOpen = !root.moreOpen
+                }
+            }
+            Component {
+                id: keptHeader
+                ColumnLayout {
+                    spacing: 0
+                    PrText { topPadding: PrSkin.gap; text: Translation.tr("Kept as you have it"); role: "label" }
+                    PrText { Layout.fillWidth: true; Layout.preferredWidth: list.width - PrSkin.gap; text: Translation.tr("Applying the preset leaves these as they are on your desktop."); role: "meta"; color: PrSkin.muted; wrapMode: Text.Wrap }
+                }
+            }
+            Component {
+                id: keptRow
+                RowLayout {
+                    id: keptLine
+                    readonly property bool back: root.edits[item.modelData.row.text] !== undefined
+                    spacing: PrSkin.gap
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        RowLayout {
+                            spacing: PrSkin.small
+                            PrText { Layout.fillWidth: true; text: item.modelData.row.label }
+                            Chip { visible: item.modelData.row.family !== ""; text: item.modelData.row.family }
+                        }
+                        PrText { visible: keptLine.back; text: Translation.tr("Comes back from your current look when you save."); role: "meta"; color: PrSkin.muted }
+                    }
+                    PrButton {
+                        visible: !keptLine.back
+                        label: Translation.tr("Bring back"); symbol: "settings_backup_restore"
+                        onClicked: root.put(item.modelData.row.text, { path: item.modelData.row.path, back: true, valid: true })
+                    }
+                    PrButton { visible: keptLine.back; symbol: "undo"; quiet: true; hint: Translation.tr("Revert"); onClicked: root.put(item.modelData.row.text, null) }
+                }
+            }
         }
         PrText {
-            visible: root.shownRows.length === 0
+            visible: root.items.length === 0
             anchors.centerIn: parent
             width: parent.width - PrSkin.pad * 2
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             color: PrSkin.muted
-            text: root.rows.length === 0 ? Translation.tr("This preset has no settings.") : Translation.tr("No setting matches the search.")
+            text: root.query === "" ? Translation.tr("This preset has no settings.") : Translation.tr("No setting matches the search.")
         }
     }
     RowLayout {
@@ -108,7 +157,7 @@ PrSheet {
             label: Translation.tr("Save")
             primary: true
             enabled: root.changedCount > 0 && root.valid
-            onClicked: root.submitted(root.result())
+            onClicked: root.submitted(root.edits)
         }
     }
 }
