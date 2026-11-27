@@ -108,5 +108,20 @@
     "Untitled": "Sin título",
     "Use an absolute path without \"..\" that is not inside a trash folder.": "Usa una ruta absoluta sin \"..\" que no esté dentro de una papelera.",
     "Use folder": "Usar carpeta",
-    "Yesterday": "Ayer"
+    "Yesterday": "Ayer",
+    "Quote": "Cita",
+    "Horizontal rule": "Línea horizontal",
+    "More": "Más",
+    "Copy as Markdown (Ctrl+Shift+C)": "Copiar como Markdown (Ctrl+Shift+C)",
+    "Export a copy…": "Exportar una copia…",
+    "Copied as Markdown.": "Copiada como Markdown.",
+    "Use an absolute path to a file, without \"..\".": "Usa una ruta absoluta a un archivo, sin \"..\".",
+    "A file with that name already exists there.": "Ya existe un archivo con ese nombre ahí.",
+    "Could not export the note.": "No se pudo exportar la nota.",
+    "Exported to %1": "Exportada a %1",
+    "Export a copy": "Exportar una copia",
+    "Writes this note as a Markdown file at the path below. The note itself stays where it is.": "Escribe esta nota como un archivo Markdown en la ruta de abajo. La nota se queda donde está.",
+    "Export": "Exportar",
+    "1 match": "1 coincidencia",
+    "%1 matches": "%1 coincidencias"
 }

@@ -1,6 +1,6 @@
 {
     "$schema": "../../schema/hub.schema.json",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "summary": "Markdown notes in plain files, with folders and a trash",
     "description": "Write notes in a rich editor that saves plain Markdown files in a folder you can open anywhere. Folders, search, pins, a trash that empties itself, and per-note font and size. Native Material, iRiS and Waffle styling.",
     "authors": [
@@ -21,6 +21,13 @@
     "provides": "modules/inknotes",
     "preview": "preview.webp",
     "changes": {
+        "1.1.0": [
+            "A calmer look that sits natively in iRiS, Waffle and Material: sentence-case labels, one primary action, sheets without a dimmed backdrop.",
+            "Short choices in Settings are segmented controls; hovers and selections ease with the family's own motion.",
+            "The notes list works from the keyboard: Up and Down, Enter to open, F2 to rename, Delete to trash.",
+            "Quotes and horizontal rules in the format bar; copy a note as Markdown or export a copy to a file.",
+            "Search shows a snippet of the text around the match and how many times it appears."
+        ],
         "1.0.1": [
             "Saved Markdown stays as typed: no more growing escapes, lost HTML, or styles carried into the next note.",
             "A note changed outside Ink Notes is never overwritten: you choose to keep your version or reload the file.",

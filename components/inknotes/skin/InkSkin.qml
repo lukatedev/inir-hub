@@ -77,7 +77,7 @@ Singleton {
         push_pin: "pin", more_horiz: "more-horizontal", check: "checkmark", close: "dismiss", link: "link",
         chevron_left: "chevron-left", chevron_right: "chevron-right", expand_more: "chevron-down", arrow_back: "arrow-left",
         format_list_bulleted: "list", undo: "arrow-counterclockwise", redo: "arrow-clockwise", restore_from_trash: "arrow-counterclockwise",
-        view_sidebar: "panel-left-expand", open_in_new: "open"
+        view_sidebar: "panel-left-expand", open_in_new: "open", content_copy: "copy"
     })
     function fluentName(name: string): string { return InkSkin.fluent[name] ?? "" }
 }

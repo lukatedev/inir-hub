@@ -108,5 +108,20 @@
     "Untitled": "Untitled",
     "Use an absolute path without \"..\" that is not inside a trash folder.": "Use an absolute path without \"..\" that is not inside a trash folder.",
     "Use folder": "Use folder",
-    "Yesterday": "Yesterday"
+    "Yesterday": "Yesterday",
+    "Quote": "Quote",
+    "Horizontal rule": "Horizontal rule",
+    "More": "More",
+    "Copy as Markdown (Ctrl+Shift+C)": "Copy as Markdown (Ctrl+Shift+C)",
+    "Export a copy…": "Export a copy…",
+    "Copied as Markdown.": "Copied as Markdown.",
+    "Use an absolute path to a file, without \"..\".": "Use an absolute path to a file, without \"..\".",
+    "A file with that name already exists there.": "A file with that name already exists there.",
+    "Could not export the note.": "Could not export the note.",
+    "Exported to %1": "Exported to %1",
+    "Export a copy": "Export a copy",
+    "Writes this note as a Markdown file at the path below. The note itself stays where it is.": "Writes this note as a Markdown file at the path below. The note itself stays where it is.",
+    "Export": "Export",
+    "1 match": "1 match",
+    "%1 matches": "%1 matches"
 }
