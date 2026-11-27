@@ -97,6 +97,34 @@ const tests = {
         assert.equal(L.randomName(["A"], "A", 0.3), "A");
         assert.equal(L.randomName([], "A", 0.3), "");
     },
+    "expandPath reads ~ and wants an absolute path"() {
+        assert.equal(L.expandPath(" ~/Downloads/a.look.json ", "/home/u"), "/home/u/Downloads/a.look.json");
+        assert.equal(L.expandPath("~", "/home/u"), "/home/u");
+        assert.equal(L.expandPath("/srv/presets///", "/home/u"), "/srv/presets");
+        assert.equal(L.expandPath("presets", "/home/u"), "");
+        assert.equal(L.expandPath("~other/x", "/home/u"), "");
+        assert.equal(L.expandPath("", "/home/u"), "");
+    },
+    "isTrashStamp accepts only the epoch names Presets makes"() {
+        assert.equal(L.isTrashStamp("1795732832474"), true);
+        assert.equal(L.isTrashStamp("179573283247"), false);
+        assert.equal(L.isTrashStamp("17957328324740"), false);
+        assert.equal(L.isTrashStamp("notes"), false);
+        assert.equal(L.isTrashStamp("1795732832474.bak"), false);
+        assert.equal(L.isTrashStamp(""), false);
+    },
+    "parseTrash groups what each trash entry holds, newest first"() {
+        const text = [
+            "d\t1700000000000", "f\t1700000000000/a.look.json",
+            "d\t1800000000000", "d\t1800000000000/Work", "f\t1800000000000/Work/b.look.json", "f\t1800000000000/Work/notes.txt",
+            "d\tmine", "f\tmine/c.look.json", "d\t1900000000000/../x", ""
+        ].join("\n");
+        assert.deepEqual(L.parseTrash(text), [
+            { stamp: "1800000000000", ms: 1800000000000, files: ["Work/b.look.json"], dirs: ["Work"] },
+            { stamp: "1700000000000", ms: 1700000000000, files: ["a.look.json"], dirs: [] }
+        ]);
+        assert.deepEqual(L.parseTrash(""), []);
+    },
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");

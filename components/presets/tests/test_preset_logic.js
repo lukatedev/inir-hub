@@ -9,7 +9,7 @@ const logicModule = { exports: {} };
 // Strip the QML directive and run the same library code in Node.
 vm.compileFunction(source.replace(/^\.pragma library\r?\n/, ""), ["module"], { filename: logicPath })(logicModule);
 const { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, overlay, flatten, setValue, removeValue, slug, uniqueName, parsePreset } = logicModule.exports;
-const { keptPaths, bringBack, applyEdits } = logicModule.exports;
+const { keptPaths, bringBack, applyEdits, importLook } = logicModule.exports;
 
 function makeLook(config, extra = {}) {
     return { inirLook: 1, made: "2099-01-01T00:00:00Z", config, ...extra };
@@ -288,6 +288,22 @@ const tests = {
         assert.deepEqual(out.presetKeep, ["material.bar.bottom"]);
         assert.deepEqual(applyEdits(preset, {}, null), preset);
         assert.equal(preset.config.material.bar.height, 44);
+    },
+
+    "importLook makes a preset of a look file and refuses anything else"() {
+        const look = makeLook({ material: { dock: { height: 70 } }, other: { x: 1 } }, { name: "Shared" });
+        const preset = importLook(JSON.stringify(look), "file-stem");
+        assert.deepEqual(preset.presetGroups, ["dock"]);
+        assert.equal(preset.presetName, "Shared");
+        assert.equal(preset.config.other, undefined);
+        assert.equal(importLook(JSON.stringify(makeLook({ material: { dock: { height: 1 } } })), " stem ").presetName, "stem");
+        const own = makeLook({ material: { dock: { height: 1 }, bar: { height: 2 } } }, { presetName: "Mine", presetGroups: ["bar", "nope"] });
+        assert.deepEqual(importLook(JSON.stringify(own), "x").presetGroups, ["bar"]);
+        assert.equal(importLook(JSON.stringify(own), "x").config.material.dock, undefined);
+        assert.equal(importLook(JSON.stringify(makeLook({ unknown: { a: 1 } })), "x"), null);
+        assert.equal(importLook("{\"inirLook\": 0, \"config\": {}}", "x"), null);
+        assert.equal(importLook("not json", "x"), null);
+        assert.equal(importLook(JSON.stringify({ config: {} }), "x"), null);
     },
 
     "makes filename slugs and resolves name collisions"() {

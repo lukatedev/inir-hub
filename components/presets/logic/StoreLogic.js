@@ -141,10 +141,53 @@ function randomName(names, last, r) {
     return pool[Math.min(pool.length - 1, Math.floor(r * pool.length))];
 }
 
+// A path typed by the person: trimmed, with ~ for home. "" when it is not absolute then.
+function expandPath(text, home) {
+    var path = String(text).trim();
+    if (path === "~" || path.indexOf("~/") === 0)
+        path = home + path.slice(1);
+    path = path.replace(/\/+$/, "");
+    return path.charAt(0) === "/" ? path : "";
+}
+
+// The trash entries Presets makes are named by the time they were made, in milliseconds (13 digits). Only those are
+// ever restored or deleted.
+function isTrashStamp(name) {
+    return /^[0-9]{13}$/.test(String(name));
+}
+
+// Lines of `find TRASH -mindepth 1 -maxdepth 3 -printf "%y\t%P\n"` as entries, newest first:
+// { stamp, ms, files: [path inside the presets folder], dirs: [...] }. Anything not under a stamp is left out.
+function parseTrash(text) {
+    var byStamp = {};
+    var order = [];
+    String(text).split("\n").forEach(function (line) {
+        var tab = line.indexOf("\t");
+        if (tab < 0)
+            return;
+        var kind = line.slice(0, tab);
+        var parts = line.slice(tab + 1).split("/");
+        if (!isTrashStamp(parts[0]) || parts.some(function (p) { return p === "" || p === ".."; }))
+            return;
+        if (!Object.prototype.hasOwnProperty.call(byStamp, parts[0])) {
+            byStamp[parts[0]] = { stamp: parts[0], ms: Number(parts[0]), files: [], dirs: [] };
+            order.push(parts[0]);
+        }
+        if (parts.length === 1)
+            return;
+        var rel = parts.slice(1).join("/");
+        if (kind === "f" && rel.slice(-EXT.length) === EXT)
+            byStamp[parts[0]].files.push(rel);
+        else if (kind === "d")
+            byStamp[parts[0]].dirs.push(rel);
+    });
+    return order.map(function (s) { return byStamp[s]; }).sort(function (a, b) { return b.ms - a.ms; });
+}
+
 function firstLine(text) {
     const lines = String(text).split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l !== ""; });
     return lines.length > 0 ? lines[0] : "";
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, scopeOf, nextName, randomName, firstLine };
+    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, scopeOf, nextName, randomName, expandPath, isTrashStamp, parseTrash, firstLine };

@@ -25,8 +25,8 @@ Item {
     property string target: ""
     property string followName: ""
     readonly property var preset: store.presetAt(root.current)
-    readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open || historySheet.open
-    readonly property bool typing: ask.typing || save.typing || quick.typing || list.typing
+    readonly property bool sheetOpen: ask.open || save.open || preview.open || quick.open || historySheet.open || importSheet.open || folderSheet.open || trashSheet.open
+    readonly property bool typing: ask.typing || save.typing || quick.typing || list.typing || importSheet.typing || folderSheet.typing
     readonly property string heading: store.selectedFolder === "" ? Translation.tr("All presets") : store.selectedFolder
     focus: true
 
@@ -39,6 +39,7 @@ Item {
         onApplied: name => PresetIndex.setLast(name)
     }
     LookHistory { id: history; store: store }
+    TrashBin { id: trash; store: store }
     Connections {
         target: PresetOptions
         function onRootDirChanged(): void { root.current = ""; store.refresh(); }
@@ -106,7 +107,7 @@ Item {
     }
 
     function leave(): void {
-        if (root.sheetOpen) { ask.open = false; save.open = false; preview.open = false; quick.open = false; historySheet.open = false; }
+        if (root.sheetOpen) { ask.open = false; save.open = false; preview.open = false; quick.open = false; historySheet.open = false; importSheet.open = false; folderSheet.open = false; trashSheet.open = false; }
         else if (list.query !== "") { list.clearSearch(); root.forceActiveFocus(); }
         else if (root.typing) root.forceActiveFocus();
         else root.closeRequested();
@@ -218,6 +219,8 @@ Item {
             onRenameFolder: name => root.question("renameFolder", name)
             onDeleteFolder: name => root.question("deleteFolder", name)
             onHistoryRequested: historySheet.open = true
+            onTrashRequested: trashSheet.open = true
+            onFolderSettingsRequested: folderSheet.open = true
         }
         PresetsPane {
             id: list
@@ -232,6 +235,7 @@ Item {
             onPicked: file => root.select(file)
             onNavigate: by => root.move(by)
             onSaveRequested: root.openSave()
+            onImportRequested: { importSheet.folders = store.folders; importSheet.folder = store.selectedFolder; importSheet.open = true; }
             onFoldersRequested: root.page = "folders"
         }
         DetailPane {
@@ -250,6 +254,7 @@ Item {
             onGroupsRequested: root.openEdit()
             onQuickEditRequested: root.openQuick()
             onRenameRequested: root.question("renamePreset", "")
+            onDuplicateRequested: { root.followName = Translation.tr("%1 (copy)").arg(root.preset.name); store.duplicatePreset(root.preset.file); }
             onMoveTo: folder => { root.followName = root.preset.name; store.movePreset(root.preset.file, folder); }
             onDeleteRequested: root.question("deletePreset", "")
             onWallpaperToggled: enabled => PresetOptions.set("applyWallpaper", enabled)
@@ -288,6 +293,9 @@ Item {
     SaveSheet { id: save; anchors.fill: parent; onSubmitted: (name, folder, groups) => root.submitted(name, folder, groups); onClosed: save.open = false }
     QuickEditSheet { id: quick; anchors.fill: parent; onSubmitted: edited => root.quickSaved(edited); onClosed: quick.open = false }
     HistorySheet { id: historySheet; anchors.fill: parent; history: history; store: store; onClosed: historySheet.open = false }
+    ImportSheet { id: importSheet; anchors.fill: parent; onSubmitted: (path, folder) => { importSheet.open = false; store.importFile(path, folder); }; onClosed: importSheet.open = false }
+    FolderSheet { id: folderSheet; anchors.fill: parent; store: store; onClosed: folderSheet.open = false }
+    TrashSheet { id: trashSheet; anchors.fill: parent; trash: trash; store: store; onClosed: trashSheet.open = false }
     PreviewSheet { id: preview; anchors.fill: parent; store: store; onClosed: preview.open = false }
 
     Shortcut { sequence: "Escape"; onActivated: root.leave() }

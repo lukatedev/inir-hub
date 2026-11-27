@@ -270,6 +270,36 @@ Item {
         });
     }
 
+    // Writes preset as a new file named after its presetName in folder, never over an existing one.
+    function writeNew(folder: string, preset: var, message: string): void {
+        const file = Files.fileFor(root.rootDir, folder, Logic.slug(preset.presetName));
+        root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => root.run(["test", "-e", file], taken => {
+            if (taken === 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
+            if (!root.writeText(file, JSON.stringify(preset, null, 2))) { root.finish(false, Translation.tr("Could not save the preset.")); return; }
+            root.settled(message);
+        }));
+    }
+    function duplicatePreset(file: string): void {
+        if (!root.begin()) return;
+        const info = root.presetAt(file);
+        const look = info === null ? null : root.readPreset(file);
+        if (look === null) { root.finish(false, Translation.tr("Could not read the preset.")); return; }
+        look.presetName = Logic.uniqueName(Translation.tr("%1 (copy)").arg(info.name), root.takenNames(info.folder, ""));
+        root.writeNew(info.folder, look, Translation.tr("Saved %1.").arg(look.presetName));
+    }
+    // A look file from anywhere (a path the person typed, ~ allowed) becomes a preset in folder.
+    function importFile(path: string, folder: string): void {
+        if (!root.begin()) return;
+        const full = Files.expandPath(path, Quickshell.env("HOME"));
+        if (full === "" || (folder !== "" && !root.folderExists(folder))) { root.finish(false, Translation.tr("Enter the full path of a look file.")); return; }
+        const text = root.readText(full);
+        if (text === null) { root.finish(false, Translation.tr("Could not read %1.").arg(full)); return; }
+        const preset = Logic.importLook(text, Files.stem(full));
+        if (preset === null) { root.finish(false, Translation.tr("That file is not a look file with settings Presets keeps.")); return; }
+        preset.presetName = Logic.uniqueName(preset.presetName, root.takenNames(folder, ""));
+        root.writeNew(folder, preset, Translation.tr("Imported %1.").arg(preset.presetName));
+    }
+
     function readPreset(file: string): var {
         const text = root.readText(file);
         return text === null ? null : Logic.parsePreset(text);

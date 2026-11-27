@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.services
 import "../skin"
+import "../state"
 import "../logic/PresetLogic.js" as Logic
 import "../logic/StoreLogic.js" as Files
 
@@ -21,6 +22,7 @@ Rectangle {
     signal picked(string file)
     signal navigate(int by)
     signal saveRequested()
+    signal importRequested()
     signal foldersRequested()
     color: PrSkin.side
     radius: PrSkin.cardRadius
@@ -50,6 +52,7 @@ Rectangle {
             Layout.fillWidth: true
             PrButton { visible: root.narrow; symbol: "arrow_back"; quiet: true; hint: Translation.tr("Folders"); onClicked: root.foldersRequested() }
             PrText { Layout.fillWidth: true; Layout.leftMargin: PrSkin.small; text: root.heading; role: "label" }
+            PrButton { symbol: "file_open"; quiet: true; hint: Translation.tr("Import a look file"); enabled: !root.store.busy; onClicked: root.importRequested() }
             PrButton { label: Translation.tr("Save current look"); symbol: "add"; primary: true; enabled: !root.store.busy; onClicked: root.saveRequested() }
         }
         PrField {
@@ -59,6 +62,12 @@ Rectangle {
             placeholder: Translation.tr("Search presets")
             onTextChanged: root.query = text
             onNavigate: by => root.navigate(by)
+        }
+        PrText {
+            visible: PresetOptions.rootInvalid
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap; role: "meta"; color: PrSkin.danger
+            text: Translation.tr("The presets folder in the settings cannot be used: showing the default folder. Choose one in Presets folder.")
         }
         PrText {
             visible: root.store.skipped > 0

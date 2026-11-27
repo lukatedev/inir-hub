@@ -316,6 +316,24 @@ function applyEdits(preset, edits, currentLook) {
     return out;
 }
 
+// A look file someone gives Presets, made into a preset: its groups (presetGroups when it has them, else the groups
+// it holds) and a name (presetName, the name inir look export --name gave it, or fallback). null when it is not a
+// look file or holds none of the groups.
+function importLook(text, fallback) {
+    const look = parsePreset(text);
+    if (look === null)
+        return null;
+    const known = GROUPS.map(g => g.id);
+    const saved = ownValue(look, "presetGroups");
+    const groups = Array.isArray(saved) ? saved.filter(id => known.includes(id)) : groupsPresent(look);
+    if (groups.length === 0)
+        return null;
+    const out = filterLook(look, groups);
+    const named = [ownValue(look, "presetName"), ownValue(look, "name")].find(n => typeof n === "string" && n.trim() !== "");
+    out.presetName = named !== undefined ? named.trim() : (String(fallback).trim() || "Preset");
+    return out;
+}
+
 function slug(name) {
     return name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
         .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "preset";
@@ -346,4 +364,4 @@ function parsePreset(text) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, bringBack, applyEdits, groupOf, slug, uniqueName, parsePreset };
+    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, bringBack, applyEdits, groupOf, slug, uniqueName, parsePreset, importLook };
