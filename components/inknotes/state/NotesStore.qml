@@ -16,6 +16,8 @@ Scope {
     property var folders: []
     property var trash: []
     property var hits: []
+    // For each note the text search found: { count, snippet }.
+    property var found: ({})
     property bool loading: true
     // The last listing of the folder failed: the list says so and offers to try again.
     property bool failed: false
@@ -88,10 +90,12 @@ Scope {
         interval: 250
         onTriggered: {
             const q = root.query.trim();
-            if (q.length < 2) { root.hits = []; return; }
-            root.run(["grep", "-rilFZ", "--include=*.md", "--exclude-dir=" + Logic.TRASH, "--", q, root.folder], (code, text) => {
+            if (q.length < 2) { root.hits = []; root.found = ({}); return; }
+            root.run(["grep", "-riFZ", "-m", "50", "--include=*.md", "--exclude-dir=" + Logic.TRASH, "--", q, root.folder], (code, text) => {
                 if (q !== root.query.trim()) return;
-                root.hits = text.split("\u0000").filter(p => p.indexOf(root.folder + "/") === 0).map(p => p.slice(root.folder.length + 1));
+                const m = Logic.parseMatches(text, root.folder, q);
+                root.found = m.found;
+                root.hits = m.rels;
             });
         }
     }

@@ -83,6 +83,35 @@ function listNotes(notes, view, query, hits, sort, pins) {
     return out;
 }
 
+// Output of: grep -riFZ -m 50 --include=*.md --exclude-dir=.trash -- QUERY ROOT ("path\0line" per matching line).
+// The notes that match, in order, and for each how often the query appears and a short snippet around the first match.
+function parseMatches(text, root, query) {
+    var q = String(query || "").toLowerCase();
+    var rels = [];
+    var found = {};
+    String(text || "").split("\n").forEach(function (row) {
+        var cut = row.indexOf("\u0000");
+        if (cut < 0 || row.indexOf(root + "/") !== 0) return;
+        var rel = row.slice(root.length + 1, cut);
+        var line = row.slice(cut + 1);
+        var times = 0;
+        for (var at = line.toLowerCase().indexOf(q); q !== "" && at >= 0; at = line.toLowerCase().indexOf(q, at + q.length)) times++;
+        if (!found[rel]) { rels.push(rel); found[rel] = { count: 0, snippet: snippetOf(line, q) }; }
+        found[rel].count += Math.max(1, times);
+    });
+    return { rels: rels, found: found };
+}
+
+// A line of Markdown as a short plain snippet that shows the query: block marks and emphasis taken off, cut around
+// the first match.
+function snippetOf(line, query) {
+    var s = String(line).replace(/^\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)*/, "").replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
+    var at = Math.max(0, s.toLowerCase().indexOf(String(query || "").toLowerCase()));
+    var from = at > 24 ? s.lastIndexOf(" ", at - 20) + 1 : 0;
+    var out = s.slice(from, from + 80);
+    return (from > 0 ? "…" : "") + out + (from + 80 < s.length ? "…" : "");
+}
+
 // "Untitled", then "Untitled 2", "Untitled 3": the first title no existing name (case-insensitive) uses.
 function uniqueTitle(base, taken) {
     var low = taken.map(function (t) { return t.toLowerCase(); });

@@ -77,6 +77,8 @@ Rectangle {
                 required property var modelData
                 readonly property bool pinned: InkOptions.pins.indexOf(row.modelData.rel) >= 0
                 readonly property bool on: root.current === row.modelData.rel
+                // What the text search found in this note while searching: { count, snippet }, or null.
+                readonly property var match: root.searching ? root.store.found[row.modelData.rel] ?? null : null
                 required property int index
                 width: ListView.view.width
                 height: InkSkin.rowHeight
@@ -96,9 +98,15 @@ Rectangle {
                         InkText { Layout.fillWidth: true; text: row.modelData.title; color: row.on ? InkSkin.listOnInk : InkSkin.text; Behavior on color { InkFade {} } }
                         InkText {
                             Layout.fillWidth: true
-                            text: root.when(row.modelData.mtime) + (row.modelData.folder !== "" ? "  ·  " + row.modelData.folder : "")
+                            textFormat: Text.PlainText
+                            text: row.match ? row.match.snippet : root.when(row.modelData.mtime) + (row.modelData.folder !== "" ? "  ·  " + row.modelData.folder : "")
                             role: "meta"; color: InkSkin.muted
                         }
+                    }
+                    InkText {
+                        visible: row.match !== null
+                        text: row.match ? (row.match.count === 1 ? Translation.tr("1 match") : Translation.tr("%1 matches").arg(row.match.count)) : ""
+                        role: "meta"; color: InkSkin.muted
                     }
                     InkGlyph { visible: row.pinned; name: "push_pin"; size: InkSkin.meta; color: InkSkin.muted }
                 }

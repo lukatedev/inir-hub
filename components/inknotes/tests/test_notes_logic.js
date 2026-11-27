@@ -8,6 +8,20 @@ t("exportPath", () => {
     assert.equal(L.exportPath("~/Notes/b.MD", "/h/"), "/h/Notes/b.MD");
     ["", "a.md", "/tmp/", "/tmp/../etc/x", "/a//b", "/a/./b", "/a\nb"].forEach(p => assert.equal(L.exportPath(p, "/h"), "", p));
 });
+t("parseMatches counts and snips", () => {
+    const out = "/r/A.md\u0000- [ ] buy **milk** and Milk\n/r/F/B.md\u0000> milk\n/r/A.md\u0000more milk\n/x/C.md\u0000milk\nbroken";
+    const m = L.parseMatches(out, "/r", "milk");
+    assert.deepEqual(m.rels, ["A.md", "F/B.md"]);
+    assert.deepEqual(m.found["A.md"], { count: 3, snippet: "buy milk and Milk" });
+    assert.deepEqual(m.found["F/B.md"], { count: 1, snippet: "milk" });
+    assert.deepEqual(L.parseMatches("", "/r", "x"), { rels: [], found: {} });
+});
+t("snippetOf cuts around the match", () => {
+    const long = "word ".repeat(20) + "needle " + "tail ".repeat(30);
+    const s = L.snippetOf(long, "NEEDLE");
+    assert.ok(s.indexOf("needle") > 0 && s.indexOf("…") === 0 && s.slice(-1) === "…", s);
+    assert.equal(L.snippetOf("## Title", "x"), "Title");
+});
 t("cleanName", () => {
     [["  My / note.md ", "My note"], [".hidden", ""], ["..", ""], ["   ", ""], ["a".repeat(121), ""], ["Notas del día", "Notas del día"]]
         .forEach(([raw, clean]) => assert.equal(L.cleanName(raw), clean));
