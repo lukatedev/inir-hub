@@ -112,6 +112,7 @@
     "Graphite": "Grafito",
     "Green": "Verde",
     "Groups the preset keeps. A group you leave out is removed from it.": "Grupos que conserva el preset. Un grupo que dejes fuera se quita del preset.",
+    "Groups to apply": "Grupos a aplicar",
     "Groups to keep. A group the current look does not have cannot be chosen.": "Grupos que se guardan. No se puede elegir un grupo que el aspecto actual no tiene.",
     "Groups to read again from the current look. The others stay as saved.": "Grupos que se leen de nuevo del aspecto actual. Los demás quedan como estaban.",
     "Halo": "Halo",

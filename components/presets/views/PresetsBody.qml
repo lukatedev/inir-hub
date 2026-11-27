@@ -30,7 +30,6 @@ Item {
     PresetStore {
         id: store
         rootDir: PresetOptions.rootDir
-        withWallpaper: PresetOptions.applyWallpaper
         onSelectedFolderChanged: PresetOptions.set("lastFolder", store.selectedFolder)
         onGroupsReady: ids => root.groupsRead(ids)
         onDone: root.settled()
@@ -65,7 +64,7 @@ Item {
         const found = store.byName(name);
         if (found === null) { store.ok = false; store.message = Translation.tr("No preset is named %1.").arg(name); return; }
         root.select(found.file);
-        store.applyPreset(found.file, PresetOptions.applyWallpaper);
+        store.applyPreset(found.file, PresetOptions.applyWallpaper, undefined);
     }
     function select(file: string): void {
         root.current = file;
@@ -208,8 +207,8 @@ Item {
             preset: root.preset
             withWallpaper: PresetOptions.applyWallpaper
             narrow: root.narrow
-            onApplyRequested: store.applyPreset(root.preset.file, PresetOptions.applyWallpaper)
-            onPreviewRequested: { preview.open = true; store.previewApply(root.preset.file); }
+            onApplyRequested: groups => store.applyPreset(root.preset.file, PresetOptions.applyWallpaper, groups)
+            onPreviewRequested: groups => { preview.open = true; store.previewApply(root.preset.file, PresetOptions.applyWallpaper, groups); }
             onUndoRequested: store.undo()
             onUpdateRequested: root.openUpdate()
             onGroupsRequested: root.openEdit()

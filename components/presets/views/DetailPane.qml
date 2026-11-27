@@ -14,8 +14,12 @@ Rectangle {
     property bool withWallpaper: true
     property bool narrow: false
     readonly property bool idle: root.preset !== null && !root.store.busy
-    signal applyRequested()
-    signal previewRequested()
+    // The preset's groups to apply: all of them each time another preset is chosen.
+    property var chosen: []
+    readonly property bool wallpaperChosen: root.chosen.indexOf("wallpaper") >= 0
+    onPresetChanged: root.chosen = root.preset ? root.preset.groups.slice() : []
+    signal applyRequested(var groups)
+    signal previewRequested(var groups)
     signal undoRequested()
     signal updateRequested()
     signal groupsRequested()
@@ -73,16 +77,25 @@ Rectangle {
                 role: "meta"; color: PrSkin.muted; wrapMode: Text.Wrap
                 text: root.preset ? (root.preset.family !== "" ? Files.familyLabel(root.preset.family) + "  ·  " : "") + Translation.tr("%1 settings").arg(root.preset.settings) + "  ·  " + root.when(root.preset.made) : ""
             }
+            PrText { Layout.fillWidth: true; Layout.topMargin: PrSkin.small; text: Translation.tr("Groups to apply"); role: "label" }
             Flow {
                 Layout.fillWidth: true
-                spacing: PrSkin.small / 2
+                spacing: 2
                 Repeater {
                     model: root.preset ? root.preset.groups : []
-                    Chip { required property string modelData; text: root.groupLabel(modelData) }
+                    GroupCheck {
+                        id: groupCheck
+                        required property string modelData
+                        width: Math.min(implicitWidth, parent.width)
+                        implicitWidth: PrSkin.body * 11
+                        label: root.groupLabel(groupCheck.modelData)
+                        checked: root.chosen.indexOf(groupCheck.modelData) >= 0
+                        onToggled: on => root.chosen = on ? root.chosen.concat([groupCheck.modelData]) : root.chosen.filter(g => g !== groupCheck.modelData)
+                    }
                 }
             }
             GroupCheck {
-                visible: root.preset !== null && root.preset.hasWallpaper
+                visible: root.preset !== null && root.preset.hasWallpaper && root.wallpaperChosen
                 Layout.fillWidth: true
                 label: Translation.tr("Also apply the wallpaper")
                 checked: root.withWallpaper
@@ -97,8 +110,8 @@ Rectangle {
             Flow {
                 Layout.fillWidth: true
                 spacing: PrSkin.small
-                PrButton { label: Translation.tr("Apply"); symbol: "check"; primary: true; enabled: root.idle; onClicked: root.applyRequested() }
-                PrButton { label: Translation.tr("Preview changes"); symbol: "visibility"; enabled: root.idle; onClicked: root.previewRequested() }
+                PrButton { label: Translation.tr("Apply"); symbol: "check"; primary: true; enabled: root.idle && root.chosen.length > 0; onClicked: root.applyRequested(root.chosen) }
+                PrButton { label: Translation.tr("Preview changes"); symbol: "visibility"; enabled: root.idle && root.chosen.length > 0; onClicked: root.previewRequested(root.chosen) }
                 PrButton { visible: root.store.canUndo; label: Translation.tr("Undo last apply"); symbol: "undo"; enabled: !root.store.busy; onClicked: root.undoRequested() }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: PrSkin.edge }

@@ -112,6 +112,7 @@
     "Graphite": "Graphite",
     "Green": "Green",
     "Groups the preset keeps. A group you leave out is removed from it.": "Groups the preset keeps. A group you leave out is removed from it.",
+    "Groups to apply": "Groups to apply",
     "Groups to keep. A group the current look does not have cannot be chosen.": "Groups to keep. A group the current look does not have cannot be chosen.",
     "Groups to read again from the current look. The others stay as saved.": "Groups to read again from the current look. The others stay as saved.",
     "Halo": "Halo",

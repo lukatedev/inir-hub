@@ -28,7 +28,6 @@ Item {
     property bool ok: true
     property string previewText: ""
     property bool canUndo: false
-    property bool withWallpaper: true
 
     signal done(bool ok, string message)
     signal groupsReady(var ids)
@@ -330,15 +329,15 @@ Item {
     }
 
     // The preset is laid over the current look first: inir treats every setting missing from an imported file as a default.
-    // done(ok, text): the import's output, or the reason it failed.
-    function importMerged(file: string, withWallpaper: bool, dry: bool, done: var): void {
+    // groupIds: the preset's groups to apply (undefined: all of them). done(ok, text): the import's output, or the reason it failed.
+    function importMerged(file: string, withWallpaper: bool, dry: bool, groupIds: var, done: var): void {
         const text = root.readText(file);
         const preset = text === null ? null : Logic.parsePreset(text);
         if (preset === null) { done(false, Translation.tr("Could not read the preset.")); return; }
         root.exportCurrent(look => {
             if (look === null) { done(false, Translation.tr("Could not read the current look.")); return; }
             const merged = root.rootDir + "/" + Files.WORK + "/apply-" + Date.now() + Files.EXT;
-            if (!root.writeText(merged, JSON.stringify(Logic.overlay(look, preset)))) {
+            if (!root.writeText(merged, JSON.stringify(Logic.overlay(look, preset, groupIds)))) {
                 root.run(["rm", "-f", "--", merged]);
                 done(false, Translation.tr("Could not write the temporary file."));
                 return;
@@ -352,20 +351,20 @@ Item {
     }
 
     // These two are the only ones that change the desktop: the look is imported, or the last snapshot is restored.
-    function applyPreset(file: string, withWallpaper: bool): void {
+    function applyPreset(file: string, withWallpaper: bool, groupIds: var): void {
         if (!root.begin()) return;
         const info = root.presetAt(file);
         if (info === null) { root.finish(false, Translation.tr("Could not read the preset.")); return; }
-        root.importMerged(file, withWallpaper, false, (ok, out) => {
+        root.importMerged(file, withWallpaper, false, groupIds, (ok, out) => {
             if (!ok) { root.finish(false, out || Translation.tr("Could not apply the preset.")); return; }
             root.canUndo = true;
             root.finish(true, Translation.tr("Applied %1.").arg(info.name));
         });
     }
-    function previewApply(file: string): void {
+    function previewApply(file: string, withWallpaper: bool, groupIds: var): void {
         if (!root.begin()) return;
         root.previewText = "";
-        root.importMerged(file, root.withWallpaper, true, (ok, out) => {
+        root.importMerged(file, withWallpaper, true, groupIds, (ok, out) => {
             if (!ok) { root.finish(false, out || Translation.tr("Could not read the changes.")); return; }
             root.previewText = out.trim() !== "" ? out.trim() : Translation.tr("Nothing would change.");
             root.finish(true, "");
