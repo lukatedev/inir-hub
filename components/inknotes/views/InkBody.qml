@@ -250,6 +250,7 @@ Item {
             folderName: Logic.folderOf(root.current)
             saveState: root.saveState
             narrow: root.narrow
+            listShown: notes.visible
             onRenameRequested: root.question("renameNote", root.current)
             onBackRequested: root.page = "list"
             onFoldersToggled: root.toggleFolders()

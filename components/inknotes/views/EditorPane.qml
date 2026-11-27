@@ -13,6 +13,8 @@ Rectangle {
     property string folderName: ""
     property string saveState: "saved"
     property bool narrow: false
+    // The notes list is on screen beside the editor: its New note is then the one primary action of the window.
+    property bool listShown: false
     readonly property alias editor: rich
     readonly property bool has: root.rel !== ""
     readonly property var font: InkOptions.fontOf(root.rel)
@@ -186,7 +188,7 @@ Rectangle {
                 Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: InkSkin.muted
                 text: Translation.tr("Choose a note from the list, or start a new one.")
             }
-            InkButton { Layout.alignment: Qt.AlignHCenter; label: Translation.tr("New note"); symbol: "add"; primary: true; onClicked: root.newNote() }
+            InkButton { Layout.alignment: Qt.AlignHCenter; label: Translation.tr("New note"); symbol: "add"; primary: !root.listShown; onClicked: root.newNote() }
             Item { Layout.fillHeight: true }
         }
     }
