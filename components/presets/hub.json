@@ -1,8 +1,8 @@
 {
     "$schema": "../../schema/hub.schema.json",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "summary": "Save desktop looks as presets and apply them again",
-    "description": "Save the look of your desktop (shell family, bar, theme, typography, icons, wallpaper, dock, surfaces, panels) as named presets in folders, and apply one with a click. Preview what an apply would change, update a preset from the current look, and undo the last apply. Presets are plain files in a folder you can back up or share. Native Material, iRiS and Waffle styling.",
+    "description": "Save the look of your desktop (shell family, bar, theme, typography, icons, wallpaper, dock, surfaces, panels) as named presets in folders, and apply all of a preset or only the groups you pick. Edit a preset like a Settings page, preview an apply, go back to any earlier look from the undo history, import shared look files, and restore from the trash. Presets are plain files in a folder you choose. Native Material, iRiS and Waffle styling.",
     "authors": [
         "lukatedev"
     ],
@@ -22,6 +22,13 @@
     "provides": "modules/presets",
     "preview": "preview.webp",
     "changes": {
+        "1.1.0": [
+            "Quick edit is a Settings page: named settings by section with the right control, More settings, and Bring back for kept ones.",
+            "Apply or preview only the groups you tick.",
+            "Undo history: see the looks saved before each change and go back to any of them.",
+            "IPC next, random and list; keyboard: arrows, Enter, Delete, F2, Ctrl+F and a search for presets.",
+            "Import a look file, duplicate a preset, a Trash view with restore and empty, and a checked Presets folder setting."
+        ],
         "1.0.1": [
             "Quick edit Remove now leaves that setting as you have it when the preset is applied.",
             "Saving, renaming and moving never overwrite a file of the same name, and say when they fail.",
