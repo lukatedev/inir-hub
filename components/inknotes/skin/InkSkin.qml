@@ -44,7 +44,8 @@ Singleton {
     readonly property int body: iris ? IrisStyle.typeBody : waffle ? Looks.font.pixelSize.large : Appearance.font.pixelSize.small
     readonly property int meta: iris ? IrisStyle.typeMeta : waffle ? Looks.font.pixelSize.normal : Appearance.font.pixelSize.smaller
     readonly property int title: iris ? IrisStyle.typeTitle : waffle ? Looks.font.pixelSize.xlarger : Appearance.font.pixelSize.larger
-    readonly property int labelSize: Math.max(9, meta - 1)
+    // The eyebrow over a group (iRiS's Eyebrow: the footnote step of the type ladder).
+    readonly property int eyebrow: iris ? IrisStyle.typeFootnote : waffle ? Looks.font.pixelSize.normal : Appearance.font.pixelSize.smaller
     readonly property int iconSize: Math.round(body * 1.25)
     readonly property int control: Math.round(body * 2.3)
     readonly property int rowHeight: Math.round(body * 3.2)
