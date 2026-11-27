@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// A card over the window with a dimmed backdrop. Clicking outside, or Escape (the window handles it), closes it.
+// A card over the window, its hairline and soft shadow lifting it off the page; the window behind is not dimmed.
+// Clicking outside, or Escape (the window handles it), closes it.
 Item {
     id: root
     property string title: ""
@@ -13,13 +14,13 @@ Item {
     z: 20
 
     MouseArea { anchors.fill: parent; onClicked: root.closed() }
-    Rectangle { anchors.fill: parent; color: InkSkin.scrim; opacity: 0.55 }
+    InkShadow { x: card.x; y: card.y; width: card.width; height: card.height; radius: card.radius }
     Rectangle {
         id: card
         anchors.centerIn: parent
         width: Math.min(root.width - InkSkin.pad * 2, root.cardWidth)
         height: Math.min(root.height - InkSkin.pad * 2, column.implicitHeight + InkSkin.pad * 2)
-        radius: InkSkin.cardRadius
+        radius: InkSkin.sheetRadius
         color: InkSkin.sheet
         border.width: 1
         border.color: InkSkin.edge

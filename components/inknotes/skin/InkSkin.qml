@@ -28,11 +28,12 @@ Singleton {
     readonly property color rowOn: iris ? IrisStyle.fillActive : waffle ? Looks.settings.tilePressed : Appearance.colors.colSecondaryContainer
     readonly property color rowOnInk: iris ? IrisStyle.text : waffle ? Looks.colors.fg : Appearance.colors.colOnSecondaryContainer
     readonly property color danger: iris ? IrisStyle.danger : waffle ? Looks.colors.danger : Appearance.colors.colError
-    readonly property color scrim: iris ? IrisStyle.veilStrong : waffle ? Looks.colors.shadow : Appearance.colors.colScrim
 
     readonly property real d: iris ? IrisStyle.density : 1
     readonly property int radius: Math.round(iris ? IrisStyle.radiusTile : waffle ? Looks.radius.large : Appearance.rounding.small)
     readonly property int cardRadius: Math.round(iris ? IrisStyle.radiusCard : waffle ? Looks.radius.xLarge : Appearance.rounding.normal)
+    // A dialog over the window (iRiS's plate rung).
+    readonly property int sheetRadius: iris ? IrisStyle.radiusPlate : cardRadius
     readonly property int smallRadius: Math.round(iris ? IrisStyle.radiusRow : waffle ? Looks.radius.medium : Appearance.rounding.verysmall)
     readonly property real small: iris ? IrisStyle.spaceSmall : waffle ? Looks.settings.cardSpacing : Appearance.sizes.spacingSmall
     readonly property real gap: iris ? IrisStyle.cardPad / 2 : waffle ? Looks.settings.cardPadding / 2 : Appearance.sizes.spacingMedium
