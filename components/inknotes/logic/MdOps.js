@@ -6,7 +6,10 @@
 
 var A = "\uE000";
 var B = "\uE001";
-var TOGGLES = { ul: true, ol: true, task: true, code: true };
+var TOGGLES = { ul: true, ol: true, task: true, code: true, quote: true };
+// A thematic break ("---", "- - -", "***"): Qt reads it as a horizontal rule and writes it as "- - -".
+var RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/;
+var NBSP = "\u00A0";
 
 function strip(s) { return s.split(A).join("").split(B).join(""); }
 
@@ -14,6 +17,8 @@ function kindOf(line) {
     var s = strip(line);
     var m = /^(#{1,6}) /.exec(s);
     if (m) return "h" + Math.min(3, m[1].length);
+    if (RULE.test(s)) return "hr";
+    if (/^> ?/.test(s)) return "quote";
     if (/^[-*+] \[[ xX]\] ?/.test(s)) return "task";
     if (/^[-*+] /.test(s)) return "ul";
     if (/^\d+[.)] /.test(s)) return "ol";
@@ -21,7 +26,7 @@ function kindOf(line) {
 }
 
 function bodyOf(line) {
-    return line.replace(/^(#{1,6} |[-*+] \[[ xX]\] |[-*+] |\d+[.)] +)/, "");
+    return line.replace(/^(#{1,6} |[-*+] \[[ xX]\] |[-*+] |\d+[.)] +|> ?)/, "");
 }
 
 // Lines to units: a fenced block is one unit, a blank line separates and is dropped, an indented line continues.
@@ -80,6 +85,7 @@ function convert(line, target, typed) {
     case "h3": return "### " + body;
     case "ul": return "- " + body;
     case "ol": return "1. " + body;
+    case "quote": return "> " + body;
     case "task": return "- [" + (checked ? "x" : " ") + "] " + body;
     default: return body;
     }
@@ -110,6 +116,28 @@ function setBlock(md, kind) {
     return join(units.slice(0, a).concat(made, units.slice(b + 1)));
 }
 
+// A horizontal rule after the block that holds the caret (A), and the caret on a new paragraph after it.
+function insertRule(md) {
+    var units = parseUnits(md.split("\n"));
+    var i = indexOfMark(units, A);
+    if (i < 0) return md;
+    var u = units[i];
+    var rest = u.t === "fence" ? { t: "fence", inner: u.inner.map(strip) } : { t: "line", line: strip(u.line), cont: u.cont };
+    var made = (u.t === "line" && strip(u.line).trim() === "" ? [] : [rest]).concat([{ t: "line", line: "- - -", cont: false }, { t: "line", line: A, cont: false }]);
+    return join(units.slice(0, i).concat(made, units.slice(i + 1)));
+}
+
+// Qt drops a rule that ends the document when it reads it: such a file is loaded with a paragraph of one no-break
+// space after the rule, which fromEditor takes off again.
+function endsWithRule(md) {
+    var lines = md.replace(/\s+$/, "").split("\n");
+    var last = lines[lines.length - 1];
+    if (!RULE.test(last)) return false;
+    var prev = lines.length > 1 ? lines[lines.length - 2] : "";
+    // "---" under a line of text underlines it as a heading.
+    return prev.trim() === "" || /[ *_]/.test(last.trim());
+}
+
 // What Enter does when the plain editor would do the wrong thing, or null to leave it to the editor.
 function enterEdit(md) {
     var units = parseUnits(md.split("\n"));
@@ -126,7 +154,7 @@ function enterEdit(md) {
         if (j < u.inner.length - 1) made.push({ t: "fence", inner: u.inner.slice(j + 1) });
     } else {
         var k = kindOf(u.line);
-        if (k === "p") return null;
+        if (k === "p" || k === "quote" || k === "hr") return null;
         var body = bodyOf(u.line);
         var prefix = u.line.slice(0, u.line.length - body.length);
         var at = body.indexOf(A);
@@ -232,13 +260,17 @@ function same(s) { return s; }
 
 // A file for Qt: "<" stays text, so no HTML is read and none is lost.
 function toEditor(md) {
-    return mapText(md, same,
+    return mapText(endsWithRule(md) ? md.replace(/\s+$/, "") + "\n\n" + NBSP : md, same,
         function (s) { return s.replace(/\\[\s\S]|</g, function (m) { return m === "<" ? "\\<" : m; }); },
         same);
 }
 
 // What Qt writes, as the file: escapes Markdown does not need are dropped, code spans hold their text as it is.
 function fromEditor(md) {
+    var held = /\n\u00A0[ \t\u00A0]*\n*$/.exec(md);
+    if (held && endsWithRule(md.slice(0, held.index))) md = md.slice(0, held.index) + "\n";
+    // Text typed into that paragraph keeps no trace of the space.
+    md = md.replace(/((?:^|\n) {0,3}([-*_])(?: *\2){2,} *\n\n?(?:> ?|#{1,6} |[-*+] (?:\[[ xX]\] )?|\d{1,9}[.)] +)?)\u00A0+/g, "$1");
     return mapText(md,
         function (line) { return line.replace(/^((?: {0,3}(?:#{1,6} |[-*+] (?:\[[ xX]\] )?|\d{1,9}[.)] +|> ?))*)\\#(?=#{0,5}[^#\s\\])/, "$1#"); },
         function (s) {

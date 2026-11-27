@@ -86,4 +86,25 @@ t("plainOf and literalOf", () => {
     assert.equal(M.plainOf("\\*a* **b** ~~c~~ ***d***"), "*a* b c d");
     assert.equal(M.literalOf("  # a*b [c] <d>"), "\\# a\\*b \\[c\\] \\<d\\>");
 });
+t("quotes toggle like lists and keep Enter to the editor", () => {
+    assert.equal(M.setBlock("q" + A, "quote"), "> q" + A);
+    assert.equal(M.setBlock("> q" + A, "quote"), "q" + A);
+    assert.equal(M.setBlock("> q" + A, "h1"), "# q" + A);
+    assert.equal(M.enterEdit("> q" + A), null);
+});
+t("a rule goes after the caret's block, the caret on a new paragraph", () => {
+    assert.equal(M.insertRule("x" + A), "x\n\n- - -\n\n" + A);
+    assert.equal(M.insertRule("a\n\nb" + A + "c\n\nd"), "a\n\nbc\n\n- - -\n\n" + A + "\n\nd");
+    assert.equal(M.insertRule(A), "- - -\n\n" + A);
+    assert.equal(M.kindOf("- - -"), "hr");
+    assert.equal(M.enterEdit("- - -\n\nx" + A), null);
+});
+t("a rule that ends the note survives Qt", () => {
+    assert.equal(M.toEditor("a\n\n- - -\n"), "a\n\n- - -\n\n\u00A0");
+    assert.equal(M.fromEditor("a\n\n- - -\n\u00A0\n\n"), "a\n\n- - -\n");
+    assert.equal(M.toEditor("a\n---"), "a\n---");
+    assert.equal(M.fromEditor("a\n\n\u00A0"), "a\n\n\u00A0");
+    assert.equal(M.fromEditor("a\n\n- - -\n\u00A0x\n\n"), "a\n\n- - -\nx\n\n");
+    assert.equal(M.fromEditor("a\n\n- - -\n> \u00A0x"), "a\n\n- - -\n> x");
+});
 console.log("md ops: " + n + " groups ok");

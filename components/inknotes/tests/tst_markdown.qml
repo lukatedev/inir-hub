@@ -120,6 +120,9 @@ TestCase {
             { tag: "code spans", md: "use `a\\b` and `<c>` and `*d*` and ``a`b``" },
             { tag: "escapes", md: "\\# not a heading, 1\\. not a list, \\*not em\\*, \\[not](link)", file: "\\# not a heading, 1. not a list, \\*not em*, \\[not](link)" },
             { tag: "backslashes", md: "C:\\dir\\file and \\\\" },
+            { tag: "quotes", md: "> one\n\n> two **b**\n\nafter", file: "> one\n> \n> two **b**\n\nafter" },
+            { tag: "rules", md: "a\n\n- - -\nb\n\n- - -\n> q\n\n- - -", file: "a\n\n- - -\nb\n\n- - -\n> q\n\n- - -" },
+            { tag: "rule from elsewhere", md: "a\n\n---\n\nb\n\n***\n", file: "a\n\n- - -\nb\n\n- - -" },
             { tag: "mixed", md: "# T\n\n- [ ] a `<b>`\n- [x] c\n\n```\n\\<raw> \\\\\n```\n\n> q\n\n[l](https://x.y/a_b) **b** *i* ~~s~~",
               file: "# T\n\n- [ ] a `<b>`\n- [x] c\n\n```\n\\<raw> \\\\\n```\n> q\n\n[l](https://x.y/a_b) **b** *i* ~~s~~" }
         ];
@@ -127,6 +130,27 @@ TestCase {
     function test_files_from_elsewhere(row) {
         fresh(row.md);
         compare(saved(), row.file || row.md);
+    }
+
+    // Quote and rule from the format bar land as Markdown and stay the same over five saves.
+    function test_quote_and_rule_from_the_bar() {
+        fresh("");
+        type("said");
+        ed.block("quote");
+        compare(saved(), "> said");
+        ed.block("quote");
+        compare(saved(), "said");
+        ed.rule();
+        type("next");
+        compare(saved(), "said\n\n- - -\nnext");
+        fresh("end");
+        ed.rule();
+        compare(saved(), "end\n\n- - -");
+        // Opened again, the caret at its end, as a person clicks below the rule.
+        ed.edit.cursorPosition = ed.edit.length;
+        type("x");
+        ed.block("quote");
+        compare(saved(), "end\n\n- - -\n> x");
     }
 
     // A new or empty note starts plain, whatever styles the end of the note before had.

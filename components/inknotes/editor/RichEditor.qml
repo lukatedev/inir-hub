@@ -158,6 +158,12 @@ Item {
         root.withMarks(false, md => Md.setBlock(md, kind));
         root.snap();
     }
+    function rule(): void {
+        if (root.rawMode) return;
+        root.flushHistory();
+        root.withMarks(false, md => Md.insertRule(md));
+        root.snap();
+    }
     function inlineCode(): void {
         root.flushHistory();
         root.withMarks(true, md => Md.wrapInline(md, "code", ""));

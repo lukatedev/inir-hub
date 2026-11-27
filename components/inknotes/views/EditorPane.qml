@@ -42,7 +42,9 @@ Rectangle {
         { sym: "format_list_bulleted", hint: Translation.tr("Bullets (Ctrl+Shift+8)"), on: false, act: () => rich.block("ul") },
         { sym: "format_list_numbered", hint: Translation.tr("Numbers (Ctrl+Shift+7)"), on: false, act: () => rich.block("ol") },
         { sym: "checklist", hint: Translation.tr("Checklist (Ctrl+Shift+9)"), on: false, act: () => rich.block("task") },
-        { sym: "data_object", hint: Translation.tr("Code block"), on: false, act: () => rich.block("code") }
+        { sym: "data_object", hint: Translation.tr("Code block"), on: false, act: () => rich.block("code") },
+        { sym: "format_quote", hint: Translation.tr("Quote"), on: false, act: () => rich.block("quote") },
+        { sym: "horizontal_rule", hint: Translation.tr("Horizontal rule"), on: false, act: () => rich.rule() }
     ]
 
     ColumnLayout {
