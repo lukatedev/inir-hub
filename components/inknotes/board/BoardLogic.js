@@ -63,7 +63,8 @@ function cleanShape(sh) {
     var size = Math.max(1, Math.min(80, Number(sh.size) || 4));
     var color = typeof sh.color === "string" && sh.color !== "" ? sh.color : "ink";
     var seed = Math.abs(Math.floor(Number(sh.seed) || 1)) % 100000;
-    return { kind: sh.kind, x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2), color: color, size: size, rough: !!sh.rough, filled: !!sh.filled, seed: seed };
+    var label = typeof sh.label === "string" ? sh.label.trim() : "";
+    return { kind: sh.kind, x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2), color: color, size: size, rough: !!sh.rough, filled: !!sh.filled, seed: seed, label: label };
 }
 
 function cleanText(t) {
@@ -251,7 +252,7 @@ function translateSelection(doc, sel, dx, dy) {
         return {
             kind: sh.kind, x1: round2(sh.x1 + dx), y1: round2(sh.y1 + dy),
             x2: round2(sh.x2 + dx), y2: round2(sh.y2 + dy),
-            color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed
+            color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed, label: sh.label || ""
         };
     });
     var texts = doc.texts.map(function (t, idx) {
@@ -293,7 +294,7 @@ function duplicateSelection(doc, sel, dx, dy) {
         var sh = doc.shapes[i];
         if (!sh) return;
         newSel.shapes.push(nextShapes.length);
-        nextShapes.push({ kind: sh.kind, x1: round2(sh.x1 + ox), y1: round2(sh.y1 + oy), x2: round2(sh.x2 + ox), y2: round2(sh.y2 + oy), color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed + 7 });
+        nextShapes.push({ kind: sh.kind, x1: round2(sh.x1 + ox), y1: round2(sh.y1 + oy), x2: round2(sh.x2 + ox), y2: round2(sh.y2 + oy), color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed + 7, label: sh.label || "" });
     });
     sel.texts.forEach(function (i) {
         var t = doc.texts[i];
@@ -312,6 +313,75 @@ function selectionBounds(doc, sel) {
     sel.shapes.forEach(function (i) { var sh = doc.shapes[i]; if (sh) { grow(sh.x1, sh.y1); grow(sh.x2, sh.y2); } });
     sel.texts.forEach(function (i) { var t = doc.texts[i]; if (t) { grow(t.x, t.y - t.size); grow(t.x + t.text.length * t.size * 0.6, t.y + 4); } });
     return isFinite(minX) ? { x: minX - 8, y: minY - 8, w: (maxX - minX) + 16, h: (maxY - minY) + 16 } : null;
+}
+
+function selectAt(doc, x, y, radius) {
+    var r = Math.max(8, Number(radius) || 12);
+    var ti = hitTestText(doc.texts, x, y, r);
+    if (ti >= 0) return { strokes: [], shapes: [], texts: [ti] };
+    var si = hitTestShape(doc.shapes, x, y, r);
+    if (si >= 0) return { strokes: [], shapes: [si], texts: [] };
+    var ki = hitTest(doc.strokes, x, y, r);
+    if (ki >= 0) return { strokes: [ki], shapes: [], texts: [] };
+    return { strokes: [], shapes: [], texts: [] };
+}
+
+function selectInRect(doc, x1, y1, x2, y2) {
+    var minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+    var minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+    var sel = { strokes: [], shapes: [], texts: [] };
+    for (var i = 0; i < doc.strokes.length; i++) {
+        var pts = doc.strokes[i].points;
+        for (var j = 0; j < pts.length; j++) {
+            if (pts[j][0] >= minX && pts[j][0] <= maxX && pts[j][1] >= minY && pts[j][1] <= maxY) { sel.strokes.push(i); break; }
+        }
+    }
+    for (var k = 0; k < doc.shapes.length; k++) {
+        var sh = doc.shapes[k];
+        var sx1 = Math.min(sh.x1, sh.x2), sx2 = Math.max(sh.x1, sh.x2);
+        var sy1 = Math.min(sh.y1, sh.y2), sy2 = Math.max(sh.y1, sh.y2);
+        if (sx2 >= minX && sx1 <= maxX && sy2 >= minY && sy1 <= maxY) sel.shapes.push(k);
+    }
+    for (var m = 0; m < doc.texts.length; m++) {
+        var t = doc.texts[m];
+        if (t.x >= minX && t.x <= maxX && t.y >= minY && t.y <= maxY) sel.texts.push(m);
+    }
+    return sel;
+}
+
+function setShapeLabel(doc, index, label) {
+    if (index < 0 || index >= doc.shapes.length) return doc;
+    var text = String(label || "").trim();
+    var next = doc.shapes.map(function (sh, i) { return i === index ? Object.assign({}, sh, { label: text }) : sh; });
+    return withDoc(doc, { shapes: next });
+}
+
+function updateSelectionStyle(doc, sel, patch) {
+    if (!hasSelection(sel) || !patch) return doc;
+    var strokes = doc.strokes.map(function (s, i) {
+        if (sel.strokes.indexOf(i) < 0) return s;
+        return Object.assign({}, s, {
+            color: patch.color !== undefined ? patch.color : s.color,
+            size: patch.size !== undefined ? patch.size : s.size
+        });
+    });
+    var shapes = doc.shapes.map(function (sh, i) {
+        if (sel.shapes.indexOf(i) < 0) return sh;
+        return Object.assign({}, sh, {
+            color: patch.color !== undefined ? patch.color : sh.color,
+            size: patch.size !== undefined ? patch.size : sh.size,
+            filled: patch.filled !== undefined ? !!patch.filled : !!sh.filled,
+            rough: patch.rough !== undefined ? !!patch.rough : !!sh.rough
+        });
+    });
+    var texts = doc.texts.map(function (t, i) {
+        if (sel.texts.indexOf(i) < 0) return t;
+        return Object.assign({}, t, {
+            color: patch.color !== undefined ? patch.color : t.color,
+            size: patch.size !== undefined ? Math.max(14, patch.size * 3) : t.size
+        });
+    });
+    return withDoc(doc, { strokes: strokes, shapes: shapes, texts: texts });
 }
 
 function withDoc(doc, patch) {

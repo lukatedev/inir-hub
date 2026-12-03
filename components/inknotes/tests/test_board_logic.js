@@ -103,4 +103,18 @@ group("diamond, filled, selectAll, duplicate and delete selection", () => {
     assert.strictEqual(afterDel.shapes.length, 1);
 });
 
+group("selectAt, selectInRect, shape label and updateSelectionStyle", () => {
+    let doc = B.emptyDoc();
+    doc = B.appendShape(doc, { kind: "rect", x1: 10, y1: 10, x2: 110, y2: 70, color: "ink", size: 4, rough: false, filled: false, seed: 1 });
+    const hit = B.selectAt(doc, 60, 40, 10);
+    assert.deepStrictEqual(hit.shapes, [0]);
+    const box = B.selectInRect(doc, 0, 0, 50, 50);
+    assert.deepStrictEqual(box.shapes, [0]);
+    doc = B.setShapeLabel(doc, 0, "Server");
+    assert.strictEqual(doc.shapes[0].label, "Server");
+    doc = B.updateSelectionStyle(doc, hit, { color: "blue", filled: true });
+    assert.strictEqual(doc.shapes[0].color, "blue");
+    assert.strictEqual(doc.shapes[0].filled, true);
+});
+
 console.log(`board logic: ${groups} groups ok`);

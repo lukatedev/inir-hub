@@ -22,12 +22,13 @@ Item {
     property var history: Logic.createHistory(Logic.emptyDoc(), 60)
     property var activePoints: []
     property var activeShape: null
-    property var lassoPoly: []
+    property var marqueeRect: null
     property var selection: ({ strokes: [], shapes: [], texts: [] })
     property bool movingSel: false
     property real moveStartX: 0
     property real moveStartY: 0
     property bool textOpen: false
+    property int editingShapeIndex: -1
     property real textWorldX: 0
     property real textWorldY: 0
     readonly property var doc: root.history.present
@@ -42,9 +43,10 @@ Item {
         root.history = Logic.createHistory(Logic.parse(text), 60);
         root.activePoints = [];
         root.activeShape = null;
-        root.lassoPoly = [];
+        root.marqueeRect = null;
         root.selection = { strokes: [], shapes: [], texts: [] };
         root.textOpen = false;
+        root.editingShapeIndex = -1;
         root.panX = 0;
         root.panY = 0;
         root.zoom = 1.0;
@@ -126,6 +128,13 @@ Item {
         root.selection = res.sel;
         committed.requestPaint();
         live.requestPaint();
+        root.edited();
+    }
+
+    function applyStyle(patch: var): void {
+        if (!Logic.hasSelection(root.selection)) return;
+        root.history = Logic.commit(root.history, Logic.updateSelectionStyle(root.doc, root.selection, patch));
+        committed.requestPaint();
         root.edited();
     }
 
@@ -237,6 +246,13 @@ Item {
             ctx.restore();
         }
         ctx.stroke();
+        if (sh.label && sh.label !== "") {
+            ctx.fillStyle = col;
+            ctx.font = Math.max(14, Math.round(sh.size * 3)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(sh.label, (sh.x1 + sh.x2) / 2, (sh.y1 + sh.y2) / 2);
+        }
         ctx.restore();
     }
 
@@ -309,14 +325,20 @@ Item {
                 });
             }
             if (root.activeShape) root.drawShape(ctx, root.activeShape);
-            if (root.lassoPoly.length > 1) {
+            if (root.marqueeRect) {
+                const mx = Math.min(root.marqueeRect.x1, root.marqueeRect.x2);
+                const my = Math.min(root.marqueeRect.y1, root.marqueeRect.y2);
+                const mw = Math.abs(root.marqueeRect.x2 - root.marqueeRect.x1);
+                const mh = Math.abs(root.marqueeRect.y2 - root.marqueeRect.y1);
+                ctx.save();
+                ctx.fillStyle = String(InkSkin.accent);
+                ctx.globalAlpha = 0.14;
+                ctx.fillRect(mx, my, mw, mh);
+                ctx.globalAlpha = 1.0;
                 ctx.strokeStyle = String(InkSkin.accent);
                 ctx.lineWidth = 1.5 / root.zoom;
-                ctx.setLineDash([6 / root.zoom, 4 / root.zoom]);
-                ctx.beginPath();
-                ctx.moveTo(root.lassoPoly[0][0], root.lassoPoly[0][1]);
-                for (let i = 1; i < root.lassoPoly.length; i++) ctx.lineTo(root.lassoPoly[i][0], root.lassoPoly[i][1]);
-                ctx.stroke();
+                ctx.strokeRect(mx, my, mw, mh);
+                ctx.restore();
             }
             const bounds = Logic.selectionBounds(root.doc, root.selection);
             if (bounds) {
@@ -363,7 +385,7 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         hoverEnabled: false
-        cursorShape: root.panMode || panning ? Qt.OpenHandCursor : root.tool === "text" ? Qt.IBeamCursor : Qt.CrossCursor
+        cursorShape: root.panMode || panning ? Qt.OpenHandCursor : root.tool === "text" ? Qt.IBeamCursor : root.tool === "lasso" ? Qt.ArrowCursor : Qt.CrossCursor
         property bool panning: false
         property real lastX: 0
         property real lastY: 0
@@ -376,6 +398,7 @@ Item {
             if (root.tool === "eraser") { root.eraseAt(mouse.x, mouse.y); return; }
             const w = root.toWorld(mouse.x, mouse.y);
             if (root.tool === "text") {
+                root.editingShapeIndex = -1;
                 root.textWorldX = w[0]; root.textWorldY = w[1];
                 textInput.x = Math.max(8, Math.min(root.width - textInput.width - 8, mouse.x));
                 textInput.y = Math.max(8, Math.min(root.height - textInput.height - 8, mouse.y - textInput.height / 2));
@@ -385,10 +408,19 @@ Item {
                 return;
             }
             if (root.tool === "lasso") {
-                if (Logic.hasSelection(root.selection)) {
+                const b = Logic.selectionBounds(root.doc, root.selection);
+                if (b && w[0] >= b.x && w[0] <= b.x + b.w && w[1] >= b.y && w[1] <= b.y + b.h) {
                     root.movingSel = true; root.moveStartX = w[0]; root.moveStartY = w[1]; return;
                 }
-                root.lassoPoly = [[w[0], w[1]]];
+                const hit = Logic.selectAt(root.doc, w[0], w[1], 12 / root.zoom);
+                if (Logic.hasSelection(hit)) {
+                    root.selection = hit;
+                    root.movingSel = true; root.moveStartX = w[0]; root.moveStartY = w[1];
+                    live.requestPaint();
+                    return;
+                }
+                root.selection = { strokes: [], shapes: [], texts: [] };
+                root.marqueeRect = { x1: w[0], y1: w[1], x2: w[0], y2: w[1] };
                 live.requestPaint();
                 return;
             }
@@ -420,8 +452,8 @@ Item {
                 committed.requestPaint();
                 return;
             }
-            if (root.tool === "lasso" && root.lassoPoly.length > 0) {
-                root.lassoPoly = root.lassoPoly.concat([[w[0], w[1]]]);
+            if (root.tool === "lasso" && root.marqueeRect) {
+                root.marqueeRect = { x1: root.marqueeRect.x1, y1: root.marqueeRect.y1, x2: w[0], y2: w[1] };
                 live.requestPaint();
                 return;
             }
@@ -439,13 +471,13 @@ Item {
             if (panning) { panning = false; return; }
             if (root.movingSel) {
                 root.movingSel = false;
-                root.selection = { strokes: [], shapes: [], texts: [] };
+                live.requestPaint();
                 root.edited();
                 return;
             }
-            if (root.tool === "lasso" && root.lassoPoly.length > 0) {
-                root.selection = Logic.selectByLasso(root.doc, root.lassoPoly);
-                root.lassoPoly = [];
+            if (root.tool === "lasso" && root.marqueeRect) {
+                root.selection = Logic.selectInRect(root.doc, root.marqueeRect.x1, root.marqueeRect.y1, root.marqueeRect.x2, root.marqueeRect.y2);
+                root.marqueeRect = null;
                 live.requestPaint();
                 return;
             }
@@ -467,6 +499,22 @@ Item {
             root.edited();
         }
 
+        onDoubleClicked: mouse => {
+            const w = root.toWorld(mouse.x, mouse.y);
+            const hitSh = Logic.hitTestShape(root.doc.shapes, w[0], w[1], 10 / root.zoom);
+            if (hitSh < 0) return;
+            const sh = root.doc.shapes[hitSh];
+            root.editingShapeIndex = hitSh;
+            const cx = ((sh.x1 + sh.x2) / 2) * root.zoom + root.panX;
+            const cy = ((sh.y1 + sh.y2) / 2) * root.zoom + root.panY;
+            textInput.x = Math.max(8, Math.min(root.width - textInput.width - 8, cx - textInput.width / 2));
+            textInput.y = Math.max(8, Math.min(root.height - textInput.height - 8, cy - textInput.height / 2));
+            textInput.text = sh.label || "";
+            root.textOpen = true;
+            textInput.focusField();
+            textInput.selectAll();
+        }
+
         onWheel: wheel => {
             const step = wheel.angleDelta.y > 0 ? 0.15 : -0.15;
             const next = Logic.clampZoom(root.zoom + step);
@@ -486,7 +534,15 @@ Item {
         placeholder: Translation.tr("Type text…")
         function commitText(): void {
             const val = text.trim();
+            const shapeIdx = root.editingShapeIndex;
             root.textOpen = false;
+            root.editingShapeIndex = -1;
+            if (shapeIdx >= 0) {
+                root.history = Logic.commit(root.history, Logic.setShapeLabel(root.doc, shapeIdx, val));
+                committed.requestPaint();
+                root.edited();
+                return;
+            }
             if (val === "") return;
             root.history = Logic.commit(root.history, Logic.appendText(root.doc, {
                 x: root.textWorldX, y: root.textWorldY, text: val, color: root.colorId, size: Math.max(14, root.strokeSize * 3)

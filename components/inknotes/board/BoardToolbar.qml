@@ -12,7 +12,7 @@ Flow {
 
     Row {
         spacing: 2
-        InkButton { symbol: "lasso_select"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "lasso"; hint: Translation.tr("Select / Lasso (1 or V)"); onClicked: root.canvas.selectTool("lasso") }
+        InkButton { symbol: "arrow_selector_tool"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "lasso"; hint: Translation.tr("Select (1 or V)"); onClicked: root.canvas.selectTool("lasso") }
         InkButton { symbol: "pan_tool"; quiet: true; toggled: root.canvas.panMode; hint: Translation.tr("Hand / Pan (H)"); onClicked: root.canvas.panMode = !root.canvas.panMode }
         InkButton { symbol: "edit"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "pen"; hint: Translation.tr("Pen (7 or P)"); onClicked: root.canvas.selectTool("pen") }
         InkButton { symbol: "ink_highlighter"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "highlighter"; hint: Translation.tr("Highlighter"); onClicked: root.canvas.selectTool("highlighter") }
@@ -27,8 +27,8 @@ Flow {
         InkButton { symbol: "circle"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "ellipse"; hint: Translation.tr("Ellipse (4 or O)"); onClicked: root.canvas.selectTool("ellipse") }
         InkButton { symbol: "arrow_right_alt"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "arrow"; hint: Translation.tr("Arrow (5 or A)"); onClicked: root.canvas.selectTool("arrow") }
         InkButton { symbol: "horizontal_rule"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "line"; hint: Translation.tr("Line (6 or L)"); onClicked: root.canvas.selectTool("line") }
-        InkButton { symbol: "gesture"; quiet: true; toggled: root.canvas.roughShapes; hint: Translation.tr("Hand-drawn shape style"); onClicked: root.canvas.roughShapes = !root.canvas.roughShapes }
-        InkButton { symbol: "format_color_fill"; quiet: true; toggled: root.canvas.fillShapes; hint: Translation.tr("Fill shapes"); onClicked: root.canvas.fillShapes = !root.canvas.fillShapes }
+        InkButton { symbol: "gesture"; quiet: true; toggled: root.canvas.roughShapes; hint: Translation.tr("Hand-drawn shape style"); onClicked: { root.canvas.roughShapes = !root.canvas.roughShapes; root.canvas.applyStyle({ rough: root.canvas.roughShapes }); } }
+        InkButton { symbol: "format_color_fill"; quiet: true; toggled: root.canvas.fillShapes; hint: Translation.tr("Fill shapes"); onClicked: { root.canvas.fillShapes = !root.canvas.fillShapes; root.canvas.applyStyle({ filled: root.canvas.fillShapes }); } }
     }
 
     Row {
@@ -41,7 +41,7 @@ Flow {
                 quiet: true
                 toggled: root.canvas.strokeSize === modelData
                 hint: Translation.tr("Stroke size %1").arg(modelData)
-                onClicked: root.canvas.strokeSize = modelData
+                onClicked: { root.canvas.strokeSize = modelData; root.canvas.applyStyle({ size: modelData }); }
             }
         }
     }
@@ -64,7 +64,7 @@ Flow {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { root.canvas.panMode = false; root.canvas.colorId = swatch.modelData.id; }
+                    onClicked: { root.canvas.panMode = false; root.canvas.colorId = swatch.modelData.id; root.canvas.applyStyle({ color: swatch.modelData.id }); }
                 }
             }
         }
