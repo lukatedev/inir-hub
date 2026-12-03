@@ -17,13 +17,27 @@ PrSheet {
     // Changed settings by dotted path: { path, value, valid, raw, removed, back }.
     property var edits: ({})
     property string query: ""
+    property string sectionFilter: "all"
     property bool moreOpen: false
     readonly property var sectionLabels: {
         const out = {};
         Catalog.SECTIONS.forEach(s => out[s.id] = Translation.tr(s.label));
         return out;
     }
-    readonly property var items: Catalog.arrange(root.built, root.query, root.moreOpen, root.sectionLabels)
+    readonly property var presentSections: {
+        const seen = {};
+        const out = [];
+        (root.built.curated || []).forEach(r => {
+            if (!seen[r.section]) { seen[r.section] = true; out.push({ id: r.section, label: root.sectionLabels[r.section] || r.section }); }
+        });
+        return out;
+    }
+    readonly property var items: {
+        const all = Catalog.arrange(root.built, root.query, root.moreOpen, root.sectionLabels);
+        if (root.sectionFilter === "all") return all;
+        if (root.sectionFilter === "changed") return all.filter(it => it.row && root.edits[it.row.text] !== undefined);
+        return all.filter(it => it.row && it.row.section === root.sectionFilter);
+    }
     readonly property int changedCount: Object.keys(root.edits).length
     readonly property bool valid: Object.keys(root.edits).every(key => root.edits[key].valid !== false)
     readonly property bool typing: search.focused
@@ -36,9 +50,11 @@ PrSheet {
     onOpenChanged: {
         if (!root.open) return;
         root.edits = ({});
+        root.sectionFilter = "all";
         root.moreOpen = false;
         search.text = "";
         root.built = root.preset ? root.translated(root.preset) : ({ curated: [], more: [], kept: [] });
+        search.focusField();
     }
     function translated(preset: var): var {
         const saved = Array.isArray(preset.presetGroups) ? preset.presetGroups : Logic.groupsPresent(preset);
@@ -69,6 +85,34 @@ PrSheet {
         icon: "search"
         placeholder: Translation.tr("Search settings")
         onTextChanged: root.query = text
+    }
+    Flow {
+        Layout.fillWidth: true
+        spacing: PrSkin.small
+        visible: root.presentSections.length > 1 || root.changedCount > 0
+        PrButton {
+            label: Translation.tr("All")
+            quiet: true
+            toggled: root.sectionFilter === "all"
+            onClicked: root.sectionFilter = "all"
+        }
+        Repeater {
+            model: root.presentSections
+            delegate: PrButton {
+                required property var modelData
+                label: modelData.label
+                quiet: true
+                toggled: root.sectionFilter === modelData.id
+                onClicked: root.sectionFilter = modelData.id
+            }
+        }
+        PrButton {
+            visible: root.changedCount > 0
+            label: Translation.tr("Changed (%1)").arg(root.changedCount)
+            quiet: true
+            toggled: root.sectionFilter === "changed"
+            onClicked: root.sectionFilter = "changed"
+        }
     }
     ListView {
         id: list
@@ -152,6 +196,7 @@ PrSheet {
     RowLayout {
         Layout.fillWidth: true
         PrText { Layout.fillWidth: true; role: "meta"; color: PrSkin.muted; text: root.changedCount > 0 ? Translation.tr("%1 changed").arg(root.changedCount) : "" }
+        PrButton { visible: root.changedCount > 0; label: Translation.tr("Reset all"); quiet: true; onClicked: { root.edits = ({}); if (root.sectionFilter === "changed") root.sectionFilter = "all"; } }
         PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() }
         PrButton {
             label: Translation.tr("Save")
