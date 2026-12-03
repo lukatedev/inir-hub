@@ -1,4 +1,5 @@
 import QtQuick
+import qs.services
 import "../skin"
 import "../lib/freehand.js" as Freehand
 import "BoardLogic.js" as Logic

@@ -10,7 +10,8 @@ Flow {
     required property var canvas
     spacing: InkSkin.small
 
-    InkGroup {
+    Row {
+        spacing: 2
         InkButton { symbol: "edit"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "pen"; hint: Translation.tr("Pen"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "pen"; } }
         InkButton { symbol: "ink_highlighter"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "highlighter"; hint: Translation.tr("Highlighter"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "highlighter"; } }
         InkButton { symbol: "ink_eraser"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "eraser"; hint: Translation.tr("Eraser"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "eraser"; } }
@@ -19,7 +20,8 @@ Flow {
         InkButton { symbol: "pan_tool"; quiet: true; toggled: root.canvas.panMode; hint: Translation.tr("Pan canvas"); onClicked: root.canvas.panMode = !root.canvas.panMode }
     }
 
-    InkGroup {
+    Row {
+        spacing: 2
         InkButton { symbol: "rectangle"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "rect"; hint: Translation.tr("Rectangle"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "rect"; } }
         InkButton { symbol: "circle"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "ellipse"; hint: Translation.tr("Ellipse"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "ellipse"; } }
         InkButton { symbol: "horizontal_rule"; quiet: true; toggled: !root.canvas.panMode && root.canvas.tool === "line"; hint: Translation.tr("Line"); onClicked: { root.canvas.panMode = false; root.canvas.tool = "line"; } }
@@ -27,7 +29,8 @@ Flow {
         InkButton { symbol: "gesture"; quiet: true; toggled: root.canvas.roughShapes; hint: Translation.tr("Hand-drawn shape style"); onClicked: root.canvas.roughShapes = !root.canvas.roughShapes }
     }
 
-    InkGroup {
+    Row {
+        spacing: 2
         Repeater {
             model: Logic.SIZES
             delegate: InkButton {
@@ -41,15 +44,17 @@ Flow {
         }
     }
 
-    InkGroup {
+    Row {
+        spacing: 4
         Repeater {
             model: Logic.PALETTE
             delegate: Rectangle {
                 id: swatch
                 required property var modelData
                 readonly property bool on: root.canvas.colorId === modelData.id
-                implicitWidth: InkSkin.controlHeight * 0.72
-                implicitHeight: InkSkin.controlHeight * 0.72
+                width: Math.round(InkSkin.controlHeight * 0.72)
+                height: width
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                 radius: width / 2
                 color: Logic.swatchHex(modelData.id, String(InkSkin.text), String(InkSkin.accent))
                 border.width: on ? 2 : 1
@@ -63,19 +68,22 @@ Flow {
         }
     }
 
-    InkGroup {
+    Row {
+        spacing: 2
         InkButton { symbol: "undo"; quiet: true; enabled: root.canvas.canUndo; hint: Translation.tr("Undo (Ctrl+Z)"); onClicked: root.canvas.undo() }
         InkButton { symbol: "redo"; quiet: true; enabled: root.canvas.canRedo; hint: Translation.tr("Redo (Ctrl+Shift+Z)"); onClicked: root.canvas.redo() }
     }
 
-    InkGroup {
+    Row {
+        spacing: 2
         InkButton { symbol: "crop_square"; quiet: true; toggled: root.canvas.bg === "plain"; hint: Translation.tr("Plain background"); onClicked: root.canvas.setBg("plain") }
         InkButton { symbol: "grid_4x4"; quiet: true; toggled: root.canvas.bg === "grid"; hint: Translation.tr("Grid background"); onClicked: root.canvas.setBg("grid") }
         InkButton { symbol: "grain"; quiet: true; toggled: root.canvas.bg === "dots"; hint: Translation.tr("Dots background"); onClicked: root.canvas.setBg("dots") }
         InkButton { symbol: "format_align_justify"; quiet: true; toggled: root.canvas.bg === "lines"; hint: Translation.tr("Lines background"); onClicked: root.canvas.setBg("lines") }
     }
 
-    InkGroup {
+    Row {
+        spacing: 2
         InkButton { symbol: "remove"; quiet: true; hint: Translation.tr("Zoom out"); onClicked: root.canvas.zoomBy(-0.15) }
         InkButton { label: root.canvas.zoomPercent + "%"; quiet: true; hint: Translation.tr("Reset zoom"); onClicked: root.canvas.resetView() }
         InkButton { symbol: "add"; quiet: true; hint: Translation.tr("Zoom in"); onClicked: root.canvas.zoomBy(0.15) }
