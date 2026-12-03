@@ -26,6 +26,7 @@ Rectangle {
     signal quickEditRequested()
     signal renameRequested()
     signal duplicateRequested()
+    signal exportRequested()
     signal moveTo(string folder)
     signal deleteRequested()
     signal wallpaperToggled(bool enabled)
@@ -124,6 +125,7 @@ Rectangle {
                 PrButton { label: Translation.tr("Edit saved groups"); symbol: "tune"; enabled: root.idle; onClicked: root.groupsRequested() }
                 PrButton { label: Translation.tr("Rename"); symbol: "edit"; enabled: root.idle; onClicked: root.renameRequested() }
                 PrButton { label: Translation.tr("Duplicate"); symbol: "content_copy"; enabled: root.idle; onClicked: root.duplicateRequested() }
+                PrButton { label: Translation.tr("Export look"); symbol: "download"; enabled: root.idle; onClicked: root.exportRequested() }
                 PrButton { id: moveButton; label: Translation.tr("Move"); symbol: "folder"; enabled: root.idle; onClicked: root.openMove(moveButton) }
                 PrButton { label: Translation.tr("Delete"); symbol: "delete"; danger: true; enabled: root.idle; onClicked: root.deleteRequested() }
             }

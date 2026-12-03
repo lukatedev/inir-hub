@@ -406,4 +406,18 @@ Item {
             root.finish(true, "");
         });
     }
+    function exportPreset(file: string, rawPath: string): void {
+        if (!root.begin()) return;
+        let dest = Files.expandPath(rawPath, Directories.homePath);
+        if (dest === "") { root.finish(false, Translation.tr("Use an absolute path to a file, without \"..\".")); return; }
+        if (!/\.json$/i.test(dest)) dest += ".look.json";
+        if (dest === file) { root.finish(false, Translation.tr("A file with that name already exists there.")); return; }
+        root.run(["test", "-e", dest], existsCode => {
+            if (existsCode === 0) { root.finish(false, Translation.tr("A file with that name already exists there.")); return; }
+            root.run(["cp", "-n", "--", file, dest], code => {
+                if (code !== 0) { root.finish(false, Translation.tr("Could not export the preset.")); return; }
+                root.finish(true, Translation.tr("Exported to %1").arg(dest));
+            });
+        });
+    }
 }

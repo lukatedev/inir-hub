@@ -1,6 +1,6 @@
 {
     "$schema": "../../schema/hub.schema.json",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "summary": "Save desktop looks as presets and apply them again",
     "description": "Save the look of your desktop (shell family, bar, theme, typography, icons, wallpaper, dock, surfaces, panels) as named presets in folders, and apply all of a preset or only the groups you pick. Edit a preset like a Settings page, preview an apply, go back to any earlier look from the undo history, import shared look files, and restore from the trash. Presets are plain files in a folder you choose. Native Material, iRiS and Waffle styling.",
     "authors": [
@@ -22,6 +22,10 @@
     "provides": "modules/presets",
     "preview": "preview.webp",
     "changes": {
+        "1.2.0": [
+            "Export any preset as a .look.json file to share or back up.",
+            "Added Qt 6 QML unit tests for PresetLogic, StoreLogic, QuickCatalog and HistoryLogic."
+        ],
         "1.1.0": [
             "Quick edit is a Settings page: named settings by section with the right control, More settings, and Bring back for kept ones.",
             "Apply or preview only the groups you tick.",

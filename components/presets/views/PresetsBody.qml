@@ -123,6 +123,8 @@ Item {
             renameFolder: [Translation.tr("Rename folder"), "", true, target, Translation.tr("Rename"), false],
             deleteFolder: [Translation.tr("Move folder to trash"), Translation.tr("The folder and its presets go to the trash."), false, "", Translation.tr("Move to trash"), true],
             renamePreset: [Translation.tr("Rename preset"), "", true, name, Translation.tr("Rename"), false],
+            exportPreset: [Translation.tr("Export look"), Translation.tr("Saves a copy of this preset as a look file at the path below."), true,
+                Directories.documentsPath + "/" + Logic.slug(name) + ".look.json", Translation.tr("Export"), false],
             deletePreset: [Translation.tr("Delete preset"), Translation.tr("%1 goes to the trash. Your desktop does not change.").arg(name), false, "", Translation.tr("Move to trash"), true]
         }[kind];
         ask.title = q[0]; ask.message = q[1]; ask.field = q[2]; ask.value = q[3]; ask.action = q[4]; ask.danger = q[5];
@@ -136,6 +138,7 @@ Item {
         else if (kind === "renameFolder") store.renameFolder(root.target, text);
         else if (kind === "deleteFolder") store.deleteFolder(root.target);
         else if (kind === "renamePreset" && root.preset) { root.followName = text; store.renamePreset(root.preset.file, text); }
+        else if (kind === "exportPreset" && root.preset) store.exportPreset(root.preset.file, text);
         else if (kind === "deletePreset" && root.preset) {
             const file = root.preset.file;
             root.current = "";
@@ -255,7 +258,8 @@ Item {
             onQuickEditRequested: root.openQuick()
             onRenameRequested: root.question("renamePreset", "")
             onDuplicateRequested: { root.followName = Translation.tr("%1 (copy)").arg(root.preset.name); store.duplicatePreset(root.preset.file); }
-            onMoveTo: folder => { root.followName = root.preset.name; store.movePreset(root.preset.file, folder); }
+            onExportRequested: root.question("exportPreset", "")
+            onMoveTo: folder => { if (root.preset) { root.followName = root.preset.name; store.movePreset(root.preset.file, folder); } }
             onDeleteRequested: root.question("deletePreset", "")
             onWallpaperToggled: enabled => PresetOptions.set("applyWallpaper", enabled)
             onBackRequested: root.page = "list"
