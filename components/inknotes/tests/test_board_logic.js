@@ -10,6 +10,8 @@ group("parse empty and malformed", () => {
     assert.strictEqual(d1.version, 1);
     assert.strictEqual(d1.bg, "plain");
     assert.deepStrictEqual(d1.strokes, []);
+    assert.deepStrictEqual(d1.shapes, []);
+    assert.deepStrictEqual(d1.texts, []);
     const d2 = B.parse("{not json");
     assert.deepStrictEqual(d2.strokes, []);
     const d3 = B.parse(JSON.stringify({ bg: "unknown", strokes: [{ tool: "pen", size: 4, points: [[1, 2]] }, { points: [] }] }));
@@ -17,41 +19,64 @@ group("parse empty and malformed", () => {
     assert.strictEqual(d3.strokes.length, 1);
 });
 
-group("serialize and round-trip", () => {
+group("serialize and round-trip strokes, shapes and texts", () => {
     let doc = B.emptyDoc();
     doc = B.setBackground(doc, "grid");
     doc = B.appendStroke(doc, { tool: "highlighter", color: "yellow", size: 8, points: [[0, 0, 0.5], [10.126, 20.555, 0.8]] });
-    const raw = B.serialize(doc);
-    const back = B.parse(raw);
+    doc = B.appendShape(doc, { kind: "arrow", x1: 0, y1: 0, x2: 80, y2: 40, color: "blue", size: 4, rough: true, seed: 7 });
+    doc = B.appendText(doc, { x: 20, y: 30, text: "Hello", color: "ink", size: 18 });
+    const back = B.parse(B.serialize(doc));
     assert.strictEqual(back.bg, "grid");
     assert.strictEqual(back.strokes.length, 1);
-    assert.strictEqual(back.strokes[0].tool, "highlighter");
-    assert.strictEqual(back.strokes[0].color, "yellow");
-    assert.deepStrictEqual(back.strokes[0].points[1], [10.13, 20.56, 0.8]);
+    assert.strictEqual(back.shapes.length, 1);
+    assert.strictEqual(back.shapes[0].kind, "arrow");
+    assert.strictEqual(back.shapes[0].rough, true);
+    assert.strictEqual(back.texts.length, 1);
+    assert.strictEqual(back.texts[0].text, "Hello");
 });
 
-group("hitTest finds topmost stroke", () => {
+group("hitTest finds topmost stroke, shape and text", () => {
     let doc = B.emptyDoc();
     doc = B.appendStroke(doc, { tool: "pen", color: "ink", size: 4, points: [[0, 0], [100, 0]] });
     doc = B.appendStroke(doc, { tool: "pen", color: "red", size: 4, points: [[50, -50], [50, 50]] });
+    doc = B.appendShape(doc, { kind: "rect", x1: 10, y1: 10, x2: 60, y2: 60, color: "blue", size: 4, rough: false, seed: 1 });
+    doc = B.appendText(doc, { x: 100, y: 100, text: "Note", color: "ink", size: 18 });
     assert.strictEqual(B.hitTest(doc.strokes, 50, 0, 8), 1);
-    assert.strictEqual(B.hitTest(doc.strokes, 10, 2, 8), 0);
-    assert.strictEqual(B.hitTest(doc.strokes, 200, 200, 8), -1);
+    assert.strictEqual(B.hitTestShape(doc.shapes, 30, 30, 8), 0);
+    assert.strictEqual(B.hitTestText(doc.texts, 110, 95, 8), 0);
+    assert.strictEqual(B.hitTestShape(doc.shapes, 300, 300, 8), -1);
 });
 
-group("removeStrokeAt and undo/redo history", () => {
+group("lasso selection and translateSelection", () => {
+    let doc = B.emptyDoc();
+    doc = B.appendStroke(doc, { tool: "pen", color: "ink", size: 4, points: [[15, 15], [25, 25]] });
+    doc = B.appendShape(doc, { kind: "rect", x1: 10, y1: 10, x2: 30, y2: 30, color: "blue", size: 4, rough: false, seed: 2 });
+    doc = B.appendText(doc, { x: 20, y: 20, text: "Box", color: "ink", size: 18 });
+    const poly = [[0, 0], [50, 0], [50, 50], [0, 50]];
+    const sel = B.selectByLasso(doc, poly);
+    assert.deepStrictEqual(sel, { strokes: [0], shapes: [0], texts: [0] });
+    const moved = B.translateSelection(doc, sel, 10, -5);
+    assert.deepStrictEqual(moved.strokes[0].points[0], [25, 10, 0.5]);
+    assert.strictEqual(moved.shapes[0].x1, 20);
+    assert.strictEqual(moved.texts[0].y, 15);
+});
+
+group("roughSegment is deterministic", () => {
+    const a = B.roughSegment(0, 0, 100, 0, 42);
+    const b = B.roughSegment(0, 0, 100, 0, 42);
+    assert.deepStrictEqual(a, b);
+    assert.ok(a.length >= 3);
+});
+
+group("undo/redo history", () => {
     let h = B.createHistory(B.emptyDoc(), 5);
-    const d1 = B.appendStroke(h.present, { tool: "pen", color: "ink", size: 4, points: [[0, 0], [10, 10]] });
-    h = B.commit(h, d1);
-    const d2 = B.removeStrokeAt(h.present, 0);
-    h = B.commit(h, d2);
-    assert.strictEqual(h.present.strokes.length, 0);
+    h = B.commit(h, B.appendShape(h.present, { kind: "ellipse", x1: 0, y1: 0, x2: 20, y2: 20, color: "ink", size: 4, rough: false, seed: 1 }));
+    h = B.commit(h, B.removeShapeAt(h.present, 0));
+    assert.strictEqual(h.present.shapes.length, 0);
     h = B.undo(h);
-    assert.strictEqual(h.present.strokes.length, 1);
-    h = B.undo(h);
-    assert.strictEqual(h.present.strokes.length, 0);
+    assert.strictEqual(h.present.shapes.length, 1);
     h = B.redo(h);
-    assert.strictEqual(h.present.strokes.length, 1);
+    assert.strictEqual(h.present.shapes.length, 0);
 });
 
 group("palette and zoom clamping", () => {

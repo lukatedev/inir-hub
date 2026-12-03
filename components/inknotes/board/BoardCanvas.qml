@@ -3,7 +3,8 @@ import "../skin"
 import "../lib/freehand.js" as Freehand
 import "BoardLogic.js" as Logic
 
-// Interactive whiteboard surface: committed strokes + live stroke layer, pan/zoom, background patterns, PNG export.
+// Interactive whiteboard surface: strokes, clean/rough shapes, text boxes, lasso select/move,
+// stylus pressure/eraser (via PointHandler), pan/zoom, backgrounds and PNG export.
 Item {
     id: root
     clip: true
@@ -11,12 +12,22 @@ Item {
     property string tool: "pen"
     property string colorId: "ink"
     property int strokeSize: 6
+    property bool roughShapes: false
     property real zoom: 1.0
     property real panX: 0
     property real panY: 0
     property bool panMode: false
     property var history: Logic.createHistory(Logic.emptyDoc(), 60)
     property var activePoints: []
+    property var activeShape: null
+    property var lassoPoly: []
+    property var selection: ({ strokes: [], shapes: [], texts: [] })
+    property bool movingSel: false
+    property real moveStartX: 0
+    property real moveStartY: 0
+    property bool textOpen: false
+    property real textWorldX: 0
+    property real textWorldY: 0
     readonly property var doc: root.history.present
     readonly property string bg: root.doc.bg
     readonly property bool canUndo: root.history.past.length > 0
@@ -28,6 +39,10 @@ Item {
     function load(text: string): void {
         root.history = Logic.createHistory(Logic.parse(text), 60);
         root.activePoints = [];
+        root.activeShape = null;
+        root.lassoPoly = [];
+        root.selection = { strokes: [], shapes: [], texts: [] };
+        root.textOpen = false;
         root.panX = 0;
         root.panY = 0;
         root.zoom = 1.0;
@@ -35,9 +50,7 @@ Item {
         live.requestPaint();
     }
 
-    function serialize(): string {
-        return Logic.serialize(root.doc);
-    }
+    function serialize(): string { return Logic.serialize(root.doc) }
 
     function setBg(nextBg: string): void {
         if (root.doc.bg === nextBg) return;
@@ -49,6 +62,7 @@ Item {
     function undo(): void {
         if (!root.canUndo) return;
         root.history = Logic.undo(root.history);
+        root.selection = { strokes: [], shapes: [], texts: [] };
         committed.requestPaint();
         root.edited();
     }
@@ -56,6 +70,7 @@ Item {
     function redo(): void {
         if (!root.canRedo) return;
         root.history = Logic.redo(root.history);
+        root.selection = { strokes: [], shapes: [], texts: [] };
         committed.requestPaint();
         root.edited();
     }
@@ -84,6 +99,30 @@ Item {
         return [(sx - root.panX) / root.zoom, (sy - root.panY) / root.zoom];
     }
 
+    function eraseAt(sx: real, sy: real): void {
+        const w = root.toWorld(sx, sy);
+        const rad = 14 / root.zoom;
+        const hitT = Logic.hitTestText(root.doc.texts, w[0], w[1], rad);
+        if (hitT >= 0) {
+            root.history = Logic.commit(root.history, Logic.removeTextAt(root.doc, hitT));
+            committed.requestPaint();
+            root.edited();
+            return;
+        }
+        const hitSh = Logic.hitTestShape(root.doc.shapes, w[0], w[1], rad);
+        if (hitSh >= 0) {
+            root.history = Logic.commit(root.history, Logic.removeShapeAt(root.doc, hitSh));
+            committed.requestPaint();
+            root.edited();
+            return;
+        }
+        const hit = Logic.hitTest(root.doc.strokes, w[0], w[1], rad);
+        if (hit < 0) return;
+        root.history = Logic.commit(root.history, Logic.removeStrokeAt(root.doc, hit));
+        committed.requestPaint();
+        root.edited();
+    }
+
     function drawStroke(ctx, stroke): void {
         const outline = Freehand.getStroke(stroke.points, Logic.strokeOptions(stroke));
         if (!outline || outline.length === 0) return;
@@ -95,6 +134,58 @@ Item {
         for (let i = 1; i < outline.length; i++) ctx.lineTo(outline[i][0], outline[i][1]);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
+    }
+
+    function traceSegment(ctx, x1, y1, x2, y2, rough, seed): void {
+        if (!rough) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); return; }
+        const pts = Logic.roughSegment(x1, y1, x2, y2, seed);
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+
+    function drawShape(ctx, sh): void {
+        ctx.save();
+        ctx.strokeStyle = Logic.swatchHex(sh.color, String(InkSkin.text), String(InkSkin.accent));
+        ctx.lineWidth = sh.size;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        if (sh.kind === "rect") {
+            root.traceSegment(ctx, sh.x1, sh.y1, sh.x2, sh.y1, sh.rough, sh.seed);
+            root.traceSegment(ctx, sh.x2, sh.y1, sh.x2, sh.y2, sh.rough, sh.seed + 1);
+            root.traceSegment(ctx, sh.x2, sh.y2, sh.x1, sh.y2, sh.rough, sh.seed + 2);
+            root.traceSegment(ctx, sh.x1, sh.y2, sh.x1, sh.y1, sh.rough, sh.seed + 3);
+        } else if (sh.kind === "ellipse") {
+            const cx = (sh.x1 + sh.x2) / 2, cy = (sh.y1 + sh.y2) / 2;
+            const rx = Math.abs(sh.x2 - sh.x1) / 2, ry = Math.abs(sh.y2 - sh.y1) / 2;
+            const steps = sh.rough ? 24 : 40;
+            for (let i = 0; i <= steps; i++) {
+                const a = (i / steps) * Math.PI * 2;
+                const j = sh.rough ? (((sh.seed + i * 31) % 7) - 3) * 0.45 : 0;
+                const px = cx + Math.cos(a) * (rx + j), py = cy + Math.sin(a) * (ry + j);
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+        } else {
+            root.traceSegment(ctx, sh.x1, sh.y1, sh.x2, sh.y2, sh.rough, sh.seed);
+            if (sh.kind === "arrow") {
+                const ang = Math.atan2(sh.y2 - sh.y1, sh.x2 - sh.x1);
+                const head = Math.max(12, sh.size * 3.2);
+                ctx.moveTo(sh.x2, sh.y2);
+                ctx.lineTo(sh.x2 - head * Math.cos(ang - 0.45), sh.y2 - head * Math.sin(ang - 0.45));
+                ctx.moveTo(sh.x2, sh.y2);
+                ctx.lineTo(sh.x2 - head * Math.cos(ang + 0.45), sh.y2 - head * Math.sin(ang + 0.45));
+            }
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawTextItem(ctx, t): void {
+        ctx.save();
+        ctx.fillStyle = Logic.swatchHex(t.color, String(InkSkin.text), String(InkSkin.accent));
+        ctx.font = Math.round(t.size) + "px sans-serif";
+        ctx.fillText(t.text, t.x, t.y);
         ctx.restore();
     }
 
@@ -112,23 +203,12 @@ Item {
         ctx.lineWidth = 1;
         if (root.bg === "grid" || root.bg === "lines") {
             ctx.beginPath();
-            for (let y = oy; y < committed.height; y += step) {
-                ctx.moveTo(0, y);
-                ctx.lineTo(committed.width, y);
-            }
-            if (root.bg === "grid") {
-                for (let x = ox; x < committed.width; x += step) {
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, committed.height);
-                }
-            }
+            for (let y = oy; y < committed.height; y += step) { ctx.moveTo(0, y); ctx.lineTo(committed.width, y); }
+            if (root.bg === "grid") for (let x = ox; x < committed.width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, committed.height); }
             ctx.stroke();
         } else if (root.bg === "dots") {
-            for (let y = oy; y < committed.height; y += step) {
-                for (let x = ox; x < committed.width; x += step) {
-                    ctx.fillRect(x - 1, y - 1, 2, 2);
-                }
-            }
+            for (let y = oy; y < committed.height; y += step)
+                for (let x = ox; x < committed.width; x += step) ctx.fillRect(x - 1, y - 1, 2, 2);
         }
         ctx.restore();
     }
@@ -146,8 +226,9 @@ Item {
             ctx.save();
             ctx.translate(root.panX, root.panY);
             ctx.scale(root.zoom, root.zoom);
-            const strokes = root.doc.strokes;
-            for (let i = 0; i < strokes.length; i++) root.drawStroke(ctx, strokes[i]);
+            for (let i = 0; i < root.doc.strokes.length; i++) root.drawStroke(ctx, root.doc.strokes[i]);
+            for (let j = 0; j < root.doc.shapes.length; j++) root.drawShape(ctx, root.doc.shapes[j]);
+            for (let k = 0; k < root.doc.texts.length; k++) root.drawTextItem(ctx, root.doc.texts[k]);
             ctx.restore();
         }
     }
@@ -159,17 +240,55 @@ Item {
             const ctx = getContext("2d");
             ctx.resetTransform();
             ctx.clearRect(0, 0, width, height);
-            if (root.activePoints.length === 0) return;
             ctx.save();
             ctx.translate(root.panX, root.panY);
             ctx.scale(root.zoom, root.zoom);
-            root.drawStroke(ctx, {
-                tool: root.tool === "highlighter" ? "highlighter" : "pen",
-                color: root.colorId,
-                size: root.strokeSize,
-                points: root.activePoints
-            });
+            if (root.activePoints.length > 0) {
+                root.drawStroke(ctx, {
+                    tool: root.tool === "highlighter" ? "highlighter" : "pen",
+                    color: root.colorId, size: root.strokeSize, points: root.activePoints
+                });
+            }
+            if (root.activeShape) root.drawShape(ctx, root.activeShape);
+            if (root.lassoPoly.length > 1) {
+                ctx.strokeStyle = String(InkSkin.accent);
+                ctx.lineWidth = 1.5 / root.zoom;
+                ctx.setLineDash([6 / root.zoom, 4 / root.zoom]);
+                ctx.beginPath();
+                ctx.moveTo(root.lassoPoly[0][0], root.lassoPoly[0][1]);
+                for (let i = 1; i < root.lassoPoly.length; i++) ctx.lineTo(root.lassoPoly[i][0], root.lassoPoly[i][1]);
+                ctx.stroke();
+            }
             ctx.restore();
+        }
+    }
+
+    // Stylus pressure & eraser tip handler (Qt documentation; untested on physical stylus hardware).
+    PointHandler {
+        id: stylus
+        acceptedDevices: PointerDevice.Stylus | PointerDevice.Airbrush
+        onActiveChanged: {
+            if (!active) {
+                if (root.activePoints.length === 0) return;
+                const stroke = { tool: root.tool === "highlighter" ? "highlighter" : "pen", color: root.colorId, size: root.strokeSize, points: root.activePoints, stylus: true };
+                root.activePoints = [];
+                root.history = Logic.commit(root.history, Logic.appendStroke(root.doc, stroke));
+                live.requestPaint();
+                committed.requestPaint();
+                root.edited();
+            }
+        }
+        onPointChanged: {
+            if (!active) return;
+            const pos = point.position;
+            if (point.device.pointerType === PointerDevice.Eraser || root.tool === "eraser") {
+                root.eraseAt(pos.x, pos.y);
+                return;
+            }
+            const w = root.toWorld(pos.x, pos.y);
+            const pr = point.pressure > 0 ? point.pressure : 0.5;
+            root.activePoints = root.activePoints.concat([[w[0], w[1], pr]]);
+            live.requestPaint();
         }
     }
 
@@ -178,64 +297,103 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         hoverEnabled: false
-        cursorShape: root.panMode || panning ? Qt.OpenHandCursor : Qt.CrossCursor
+        cursorShape: root.panMode || panning ? Qt.OpenHandCursor : root.tool === "text" ? Qt.IBeamCursor : Qt.CrossCursor
         property bool panning: false
         property real lastX: 0
         property real lastY: 0
 
-        function eraseAt(sx: real, sy: real): void {
-            const w = root.toWorld(sx, sy);
-            const hit = Logic.hitTest(root.doc.strokes, w[0], w[1], 14 / root.zoom);
-            if (hit < 0) return;
-            root.history = Logic.commit(root.history, Logic.removeStrokeAt(root.doc, hit));
-            committed.requestPaint();
-            root.edited();
-        }
-
         onPressed: mouse => {
+            if (root.textOpen) { textInput.commitText(); return; }
             if (mouse.button === Qt.MiddleButton || root.panMode) {
-                panning = true;
-                lastX = mouse.x;
-                lastY = mouse.y;
-                return;
+                panning = true; lastX = mouse.x; lastY = mouse.y; return;
             }
-            if (root.tool === "eraser") {
-                eraseAt(mouse.x, mouse.y);
-                return;
-            }
+            if (root.tool === "eraser") { root.eraseAt(mouse.x, mouse.y); return; }
             const w = root.toWorld(mouse.x, mouse.y);
+            if (root.tool === "text") {
+                root.textWorldX = w[0]; root.textWorldY = w[1];
+                textInput.x = Math.max(8, Math.min(root.width - textInput.width - 8, mouse.x));
+                textInput.y = Math.max(8, Math.min(root.height - textInput.height - 8, mouse.y - textInput.height / 2));
+                textInput.text = "";
+                root.textOpen = true;
+                textInput.focusField();
+                return;
+            }
+            if (root.tool === "lasso") {
+                if (Logic.hasSelection(root.selection)) {
+                    root.movingSel = true; root.moveStartX = w[0]; root.moveStartY = w[1]; return;
+                }
+                root.lassoPoly = [[w[0], w[1]]];
+                live.requestPaint();
+                return;
+            }
+            if (Logic.isShapeTool(root.tool)) {
+                root.activeShape = {
+                    kind: root.tool, x1: w[0], y1: w[1], x2: w[0], y2: w[1],
+                    color: root.colorId, size: root.strokeSize, rough: root.roughShapes, seed: Date.now() % 99991
+                };
+                live.requestPaint();
+                return;
+            }
             root.activePoints = [[w[0], w[1], 0.5]];
             live.requestPaint();
         }
 
         onPositionChanged: mouse => {
             if (panning) {
-                root.panX += mouse.x - lastX;
-                root.panY += mouse.y - lastY;
-                lastX = mouse.x;
-                lastY = mouse.y;
+                root.panX += mouse.x - lastX; root.panY += mouse.y - lastY;
+                lastX = mouse.x; lastY = mouse.y;
                 committed.requestPaint();
                 return;
             }
-            if (root.tool === "eraser") {
-                eraseAt(mouse.x, mouse.y);
+            if (root.tool === "eraser") { root.eraseAt(mouse.x, mouse.y); return; }
+            const w = root.toWorld(mouse.x, mouse.y);
+            if (root.movingSel) {
+                const dx = w[0] - root.moveStartX, dy = w[1] - root.moveStartY;
+                root.moveStartX = w[0]; root.moveStartY = w[1];
+                root.history = { past: root.history.past, present: Logic.translateSelection(root.doc, root.selection, dx, dy), future: [], max: root.history.max };
+                committed.requestPaint();
+                return;
+            }
+            if (root.tool === "lasso" && root.lassoPoly.length > 0) {
+                root.lassoPoly = root.lassoPoly.concat([[w[0], w[1]]]);
+                live.requestPaint();
+                return;
+            }
+            if (root.activeShape) {
+                root.activeShape = Object.assign({}, root.activeShape, { x2: w[0], y2: w[1] });
+                live.requestPaint();
                 return;
             }
             if (root.activePoints.length === 0) return;
-            const w = root.toWorld(mouse.x, mouse.y);
             root.activePoints = root.activePoints.concat([[w[0], w[1], 0.5]]);
             live.requestPaint();
         }
 
         onReleased: {
             if (panning) { panning = false; return; }
+            if (root.movingSel) {
+                root.movingSel = false;
+                root.selection = { strokes: [], shapes: [], texts: [] };
+                root.edited();
+                return;
+            }
+            if (root.tool === "lasso" && root.lassoPoly.length > 0) {
+                root.selection = Logic.selectByLasso(root.doc, root.lassoPoly);
+                root.lassoPoly = [];
+                live.requestPaint();
+                return;
+            }
+            if (root.activeShape) {
+                const sh = root.activeShape;
+                root.activeShape = null;
+                root.history = Logic.commit(root.history, Logic.appendShape(root.doc, sh));
+                live.requestPaint();
+                committed.requestPaint();
+                root.edited();
+                return;
+            }
             if (root.activePoints.length === 0) return;
-            const stroke = {
-                tool: root.tool === "highlighter" ? "highlighter" : "pen",
-                color: root.colorId,
-                size: root.strokeSize,
-                points: root.activePoints
-            };
+            const stroke = { tool: root.tool === "highlighter" ? "highlighter" : "pen", color: root.colorId, size: root.strokeSize, points: root.activePoints };
             root.activePoints = [];
             root.history = Logic.commit(root.history, Logic.appendStroke(root.doc, stroke));
             live.requestPaint();
@@ -253,6 +411,24 @@ Item {
             root.zoom = next;
             committed.requestPaint();
         }
+    }
+
+    InkField {
+        id: textInput
+        visible: root.textOpen
+        width: InkSkin.body * 14
+        placeholder: Translation.tr("Type text…")
+        function commitText(): void {
+            const val = text.trim();
+            root.textOpen = false;
+            if (val === "") return;
+            root.history = Logic.commit(root.history, Logic.appendText(root.doc, {
+                x: root.textWorldX, y: root.textWorldY, text: val, color: root.colorId, size: Math.max(14, root.strokeSize * 3)
+            }));
+            committed.requestPaint();
+            root.edited();
+        }
+        onAccepted: commitText()
     }
 
     Connections {
