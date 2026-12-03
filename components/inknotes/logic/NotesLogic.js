@@ -6,10 +6,16 @@ var ALL = "*all*";
 var NONE = "";
 var TRASH = ".trash";
 
+var BOARD_EXT = ".board.json";
+var NOTE_EXT = ".md";
+
+function isBoard(rel) { return /\.board\.json$/i.test(String(rel || "")); }
+function extOf(rel) { return isBoard(rel) ? BOARD_EXT : NOTE_EXT; }
+
 // A note or folder name that is safe as one path part: no slash, no control character, not hidden, not too long.
 function cleanName(raw) {
     var s = String(raw || "").replace(/[\u0000-\u001f\/\\]/g, " ").replace(/\s+/g, " ").trim();
-    s = s.replace(/\.md$/i, "").trim();
+    s = s.replace(/(?:\.board\.json|\.md)$/i, "").trim();
     if (s === "" || s[0] === "." || s.length > 120) return "";
     return s;
 }
@@ -23,13 +29,14 @@ function validRoot(path) {
     return p.indexOf("//") < 0 && p.indexOf("\n") < 0;
 }
 
-// Where to export a copy: an absolute path (or one under ~/) to a file, without "..", ending in .md; "" when unusable.
-function exportPath(raw, home) {
+// Where to export a copy: an absolute path (or one under ~/) to a file, without "..", ending in ext (default .md); "" when unusable.
+function exportPath(raw, home, ext) {
+    var suffix = ext || NOTE_EXT;
     var p = String(raw || "").trim();
     if (p.indexOf("~/") === 0) p = home.replace(/\/+$/, "") + p.slice(1);
     if (p.length < 2 || p[0] !== "/" || p[p.length - 1] === "/" || /[\u0000-\u001f]/.test(p)) return "";
     if (p.split("/").some(function (s) { return s === ".." || s === "."; }) || p.indexOf("//") >= 0) return "";
-    return /\.md$/i.test(p) ? p : p + ".md";
+    return p.toLowerCase().slice(-suffix.length) === suffix.toLowerCase() ? p : p + suffix;
 }
 
 function rootFor(location, custom, documents, state) {
@@ -40,10 +47,10 @@ function rootFor(location, custom, documents, state) {
 
 function titleOf(rel) {
     var base = rel.slice(rel.lastIndexOf("/") + 1);
-    return base.replace(/\.md$/i, "");
+    return base.replace(/(?:\.board\.json|\.md)$/i, "");
 }
 function folderOf(rel) { var i = rel.indexOf("/"); return i < 0 ? "" : rel.slice(0, i); }
-function relOf(folder, title) { return (folder ? folder + "/" : "") + title + ".md"; }
+function relOf(folder, title, kind) { return (folder ? folder + "/" : "") + title + (kind === "board" ? BOARD_EXT : NOTE_EXT); }
 
 // Output of: find ROOT -mindepth 1 -maxdepth 2 -name .trash -prune -o -type d -printf "d\t%P\t%T@\n" -o -type f -name "*.md" -printf "f\t%P\t%T@\n"
 function parseListing(text) {

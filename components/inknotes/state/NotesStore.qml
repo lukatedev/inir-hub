@@ -61,7 +61,7 @@ Scope {
         root.run(["mkdir", "-p", "--", root.folder], () => root.run([
             "find", root.folder, "-mindepth", "1", "-maxdepth", "2", "-name", Logic.TRASH, "-prune",
             "-o", "-type", "d", "-printf", "d\t%P\t%T@\n",
-            "-o", "-type", "f", "-name", "*.md", "-printf", "f\t%P\t%T@\n"
+            "-o", "-type", "f", "(", "-name", "*.md", "-o", "-name", "*.board.json", ")", "-printf", "f\t%P\t%T@\n"
         ], (code, text) => {
             root.failed = code !== 0;
             if (!root.failed) {
@@ -74,7 +74,7 @@ Scope {
         }));
     }
     function refreshTrash(done: var): void {
-        root.run(["find", root.folder + "/" + Logic.TRASH, "-mindepth", "2", "-maxdepth", "3", "-type", "f", "-name", "*.md", "-printf", "%P\n"], (code, text) => {
+        root.run(["find", root.folder + "/" + Logic.TRASH, "-mindepth", "2", "-maxdepth", "3", "-type", "f", "(", "-name", "*.md", "-o", "-name", "*.board.json", ")", "-printf", "%P\n"], (code, text) => {
             root.trash = code === 0 ? Logic.parseTrash(text) : [];
             if (done) done();
         });
@@ -103,9 +103,11 @@ Scope {
     function exists(rel: string): bool {
         return root.notes.some(n => n.rel.toLowerCase() === rel.toLowerCase());
     }
-    function create(folder: string): void {
-        const title = Logic.uniqueTitle(Translation.tr("Untitled"), root.notes.filter(n => n.folder === folder).map(n => n.title));
-        const rel = Logic.relOf(folder, title);
+    function create(folder: string, kind: string): void {
+        const isBoard = kind === "board";
+        const base = isBoard ? Translation.tr("Untitled board") : Translation.tr("Untitled");
+        const title = Logic.uniqueTitle(base, root.notes.filter(n => n.folder === folder).map(n => n.title));
+        const rel = Logic.relOf(folder, title, isBoard ? "board" : "text");
         root.run(["touch", "--", root.path(rel)], code => {
             if (code !== 0) { root.fail(Translation.tr("Could not create the note.")); return; }
             root.refresh(() => root.created(rel));
@@ -122,7 +124,7 @@ Scope {
     function rename(rel: string, name: string): bool {
         const title = Logic.cleanName(name);
         if (title === "") { root.fail(Translation.tr("That name cannot be used.")); return false; }
-        root.move(rel, Logic.relOf(Logic.folderOf(rel), title));
+        root.move(rel, Logic.relOf(Logic.folderOf(rel), title, Logic.isBoard(rel) ? "board" : "text"));
         return true;
     }
 
@@ -143,7 +145,8 @@ Scope {
         const src = root.folder + "/" + Logic.TRASH + "/" + item.key;
         const dir = item.folder ? root.folder + "/" + item.folder : root.folder;
         const title = Logic.uniqueTitle(item.title, root.notes.filter(n => n.folder === item.folder).map(n => n.title));
-        root.run(["mkdir", "-p", "--", dir], () => root.run(["mv", "-T", "-n", "--", src, dir + "/" + title + ".md"], code => {
+        const ext = Logic.extOf(item.rel);
+        root.run(["mkdir", "-p", "--", dir], () => root.run(["mv", "-T", "-n", "--", src, dir + "/" + title + ext], code => {
             if (code !== 0) { root.fail(Translation.tr("Could not restore the note.")); return; }
             root.cleanTrash(String(item.epoch), () => root.refresh());
         }));

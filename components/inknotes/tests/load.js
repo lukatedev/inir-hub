@@ -5,7 +5,7 @@ const path = require("path");
 module.exports = function load(name) {
     const src = fs.readFileSync(path.join(__dirname, "..", "logic", name), "utf8").replace(/^\.pragma.*$/m, "");
     const names = [...src.matchAll(/^(?:function|var) (\w+)/gm)].map(m => m[1]);
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "inknotes-")), name.replace(/\.js$/, ".cjs"));
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "inknotes-")), path.basename(name).replace(/\.js$/, ".cjs"));
     fs.writeFileSync(file, src + "\nmodule.exports = {" + names.join(",") + "};\n");
     return require(file);
 };

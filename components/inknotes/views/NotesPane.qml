@@ -19,6 +19,7 @@ Rectangle {
     readonly property string highlighted: list.currentIndex >= 0 && list.currentIndex < list.count ? root.store.listed[list.currentIndex].rel : ""
     signal picked(string rel)
     signal newNote()
+    signal newBoard()
     signal renameNote(string rel)
     signal trashNote(string rel)
     color: InkSkin.paneFill
@@ -52,6 +53,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             InkText { Layout.fillWidth: true; Layout.leftMargin: InkSkin.small; text: root.heading; role: "label" }
+            InkButton { symbol: "draw"; quiet: true; hint: Translation.tr("New board"); onClicked: root.newBoard() }
             InkButton { label: Translation.tr("New note"); symbol: "add"; primary: true; onClicked: root.newNote() }
         }
         InkField {
@@ -108,6 +110,7 @@ Rectangle {
                         text: row.match ? (row.match.count === 1 ? Translation.tr("1 match") : Translation.tr("%1 matches").arg(row.match.count)) : ""
                         role: "meta"; color: InkSkin.muted
                     }
+                    InkGlyph { visible: Logic.isBoard(row.modelData.rel); name: "draw"; size: InkSkin.meta; color: InkSkin.muted }
                     InkGlyph { visible: row.pinned; name: "push_pin"; size: InkSkin.meta; color: InkSkin.muted }
                 }
                 MouseArea {
@@ -168,7 +171,7 @@ Rectangle {
             folderMenu.model = targets.map(f => ({
                 text: f === "" ? Translation.tr("No folder") : f,
                 iconName: f === "" ? "folder_off" : "folder",
-                action: () => root.store.move(rel, Logic.relOf(f, Logic.titleOf(rel)))
+                action: () => root.store.move(rel, Logic.relOf(f, Logic.titleOf(rel), Logic.isBoard(rel) ? "board" : "text"))
             }));
             folderMenu.open(moveLater.anchor, Qt.point(InkSkin.pad, moveLater.anchor.height));
         }

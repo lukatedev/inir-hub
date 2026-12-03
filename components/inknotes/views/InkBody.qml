@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import "../skin"
 import "../state"
+import "../board"
 import "../logic/NotesLogic.js" as Logic
 
 // The whole window: three panes, the open note and its saving, the questions and the shortcuts.
@@ -20,6 +21,7 @@ Item {
     property string view: Logic.ALL
     property bool trashOpen: false
     property string current: ""
+    readonly property bool isBoard: Logic.isBoard(root.current)
     property bool dirty: false
     property string saveState: "saved"
     property string asking: ""
@@ -43,7 +45,7 @@ Item {
         folder: InkOptions.rootPath
         sort: InkOptions.sort
         pins: InkOptions.pins
-        onCreated: rel => { root.select(rel); editor.editor.focusEditor(); }
+        onCreated: rel => { root.select(rel); if (!Logic.isBoard(rel)) editor.editor.focusEditor(); }
         onRenamed: (from, to) => root.followMove(from, to)
         onRemoved: rel => {
             if (Logic.isUnder(root.current, rel)) root.clear();
@@ -91,7 +93,7 @@ Item {
         return noteFile.failed ? null : noteFile.text();
     }
     function write(): void {
-        const text = editor.editor.markdown();
+        const text = root.isBoard ? board.canvas.serialize() : editor.editor.markdown();
         noteFile.failed = false;
         noteFile.setText(text);
         const ok = !noteFile.failed;
@@ -105,7 +107,8 @@ Item {
         root.conflict = false;
         if (keep) { root.write(); return; }
         root.disk = root.readDisk();
-        editor.editor.load(root.disk ?? "");
+        if (root.isBoard) board.canvas.load(root.disk ?? "");
+        else editor.editor.load(root.disk ?? "");
         root.dirty = false;
         root.saveState = root.disk === null ? "failed" : "saved";
     }
@@ -117,7 +120,8 @@ Item {
         noteFile.failed = false;
         noteFile.path = store.path(rel);
         root.disk = noteFile.failed ? null : noteFile.text();
-        editor.editor.load(root.disk ?? "");
+        if (Logic.isBoard(rel)) board.canvas.load(root.disk ?? "");
+        else editor.editor.load(root.disk ?? "");
         root.dirty = false;
         root.saveState = noteFile.failed ? "failed" : "saved";
         InkOptions.set("lastNote", rel);
@@ -131,6 +135,7 @@ Item {
         root.disk = "";
         noteFile.path = "";
         editor.editor.load("");
+        board.canvas.load("");
         InkOptions.set("lastNote", "");
     }
     function followMove(from: string, to: string): void {
@@ -144,7 +149,12 @@ Item {
     function newNote(): void {
         root.trashOpen = false;
         store.query = "";
-        store.create(root.view === Logic.ALL ? "" : root.view);
+        store.create(root.view === Logic.ALL ? "" : root.view, "text");
+    }
+    function newBoard(): void {
+        root.trashOpen = false;
+        store.query = "";
+        store.create(root.view === Logic.ALL ? "" : root.view, "board");
     }
     function pick(view: string): void {
         root.view = view;
@@ -171,6 +181,17 @@ Item {
             exportFile.path = "";
         });
     }
+    function exportPngTo(raw: string): void {
+        const path = Logic.exportPath(raw, Directories.homePath, ".png");
+        if (path === "") { store.fail(Translation.tr("Use an absolute path to a file, without \"..\".")); return; }
+        store.run(["test", "-e", path], code => {
+            if (code === 0) { store.fail(Translation.tr("A file with that name already exists there.")); return; }
+            board.canvas.exportPng(path, ok => {
+                if (!ok) store.fail(Translation.tr("Could not export the board."));
+                else root.notice = Translation.tr("Exported to %1").arg(path);
+            });
+        });
+    }
     function toggleFolders(): void { InkOptions.set("showFolders", !InkOptions.showFolders) }
     function toggleList(): void { InkOptions.set("showList", !InkOptions.showList) }
     function leave(): void {
@@ -194,6 +215,8 @@ Item {
             link: [Translation.tr("Link"), "", true, "https://", Translation.tr("Add link"), false],
             exportNote: [Translation.tr("Export a copy"), Translation.tr("Writes this note as a Markdown file at the path below. The note itself stays where it is."), true,
                 Directories.documentsPath + "/" + Logic.titleOf(root.current) + ".md", Translation.tr("Export"), false],
+            exportBoard: [Translation.tr("Export as PNG"), Translation.tr("Saves the current board view as a PNG image at the path below."), true,
+                Directories.documentsPath + "/" + Logic.titleOf(root.current) + ".png", Translation.tr("Export"), false],
             conflict: [Translation.tr("This note changed on disk"), Translation.tr("It was changed outside Ink Notes after you opened it. Keep your version to write it over the file, or reload the file and drop your changes."), false, "", Translation.tr("Keep my version"), false]
         }[kind];
         ask.title = q[0]; ask.message = q[1]; ask.field = q[2]; ask.value = q[3]; ask.action = q[4]; ask.danger = q[5];
@@ -212,6 +235,7 @@ Item {
         else if (kind === "link") { if (text !== "") editor.editor.link(text); editor.editor.focusEditor(); }
         else if (kind === "conflict") root.settle(true);
         else if (kind === "exportNote") root.exportTo(text);
+        else if (kind === "exportBoard") root.exportPngTo(text);
     }
 
     Component.onCompleted: {
@@ -265,6 +289,7 @@ Item {
             heading: root.heading
             onPicked: rel => root.select(rel)
             onNewNote: root.newNote()
+            onNewBoard: root.newBoard()
             onRenameNote: rel => root.question("renameNote", rel)
             onTrashNote: rel => { if (rel === root.current) root.flush(); store.toTrash(rel); }
         }
@@ -283,7 +308,7 @@ Item {
             id: editor
             Layout.fillHeight: true
             Layout.fillWidth: true
-            visible: root.showEditor && !root.trashOpen
+            visible: root.showEditor && !root.trashOpen && !root.isBoard
             rel: root.current
             folderName: Logic.folderOf(root.current)
             saveState: root.saveState
@@ -299,6 +324,29 @@ Item {
             onExportRequested: root.question("exportNote", "")
             Connections {
                 target: editor.editor
+                function onEdited(): void {
+                    root.dirty = true;
+                    root.saveState = root.conflict ? "conflict" : "saving";
+                    saveLater.restart();
+                }
+            }
+        }
+        BoardPane {
+            id: board
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            visible: root.showEditor && !root.trashOpen && root.isBoard
+            rel: root.current
+            folderName: Logic.folderOf(root.current)
+            saveState: root.saveState
+            narrow: root.narrow
+            onRenameRequested: root.question("renameNote", root.current)
+            onBackRequested: root.page = "list"
+            onFoldersToggled: root.toggleFolders()
+            onListToggled: root.toggleList()
+            onExportPngRequested: root.question("exportBoard", "")
+            Connections {
+                target: board.canvas
                 function onEdited(): void {
                     root.dirty = true;
                     root.saveState = root.conflict ? "conflict" : "saving";
@@ -360,5 +408,7 @@ Item {
     Shortcut { sequence: "Ctrl+-"; enabled: root.current !== ""; onActivated: editor.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+Shift+M"; enabled: root.current !== ""; onActivated: editor.toggleRaw() }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: root.current !== "" && !root.sheetOpen; onActivated: root.copyNote() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: root.isBoard && !root.sheetOpen && !root.typing; onActivated: board.canvas.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.isBoard && !root.sheetOpen && !root.typing; onActivated: board.canvas.redo() }
     Shortcut { sequence: "Ctrl+Shift+T"; onActivated: InkOptions.set("showToolbar", !InkOptions.showToolbar) }
 }
