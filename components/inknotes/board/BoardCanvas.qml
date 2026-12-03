@@ -14,6 +14,7 @@ Item {
     property string colorId: "ink"
     property int strokeSize: 6
     property bool roughShapes: false
+    property bool fillShapes: false
     property real zoom: 1.0
     property real panX: 0
     property real panY: 0
@@ -86,6 +87,46 @@ Item {
         root.panX = 0;
         root.panY = 0;
         committed.requestPaint();
+        live.requestPaint();
+    }
+
+    function selectTool(nextTool: string): void {
+        root.panMode = false;
+        root.tool = nextTool;
+        if (nextTool !== "lasso") {
+            root.selection = { strokes: [], shapes: [], texts: [] };
+            live.requestPaint();
+        }
+    }
+
+    function toggleGrid(): void {
+        root.setBg(root.bg === "grid" ? "plain" : "grid");
+    }
+
+    function selectAll(): void {
+        root.panMode = false;
+        root.tool = "lasso";
+        root.selection = Logic.selectAll(root.doc);
+        live.requestPaint();
+    }
+
+    function deleteSelection(): void {
+        if (!Logic.hasSelection(root.selection)) return;
+        root.history = Logic.commit(root.history, Logic.deleteSelection(root.doc, root.selection));
+        root.selection = { strokes: [], shapes: [], texts: [] };
+        committed.requestPaint();
+        live.requestPaint();
+        root.edited();
+    }
+
+    function duplicateSelection(): void {
+        if (!Logic.hasSelection(root.selection)) return;
+        const res = Logic.duplicateSelection(root.doc, root.selection, 24, 24);
+        root.history = Logic.commit(root.history, res.doc);
+        root.selection = res.sel;
+        committed.requestPaint();
+        live.requestPaint();
+        root.edited();
     }
 
     function exportPng(path: string, done: var): void {
@@ -147,7 +188,9 @@ Item {
 
     function drawShape(ctx, sh): void {
         ctx.save();
-        ctx.strokeStyle = Logic.swatchHex(sh.color, String(InkSkin.text), String(InkSkin.accent));
+        const col = Logic.swatchHex(sh.color, String(InkSkin.text), String(InkSkin.accent));
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
         ctx.lineWidth = sh.size;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -157,6 +200,14 @@ Item {
             root.traceSegment(ctx, sh.x2, sh.y1, sh.x2, sh.y2, sh.rough, sh.seed + 1);
             root.traceSegment(ctx, sh.x2, sh.y2, sh.x1, sh.y2, sh.rough, sh.seed + 2);
             root.traceSegment(ctx, sh.x1, sh.y2, sh.x1, sh.y1, sh.rough, sh.seed + 3);
+            ctx.closePath();
+        } else if (sh.kind === "diamond") {
+            const mx = (sh.x1 + sh.x2) / 2, my = (sh.y1 + sh.y2) / 2;
+            root.traceSegment(ctx, mx, sh.y1, sh.x2, my, sh.rough, sh.seed);
+            root.traceSegment(ctx, sh.x2, my, mx, sh.y2, sh.rough, sh.seed + 1);
+            root.traceSegment(ctx, mx, sh.y2, sh.x1, my, sh.rough, sh.seed + 2);
+            root.traceSegment(ctx, sh.x1, my, mx, sh.y1, sh.rough, sh.seed + 3);
+            ctx.closePath();
         } else if (sh.kind === "ellipse") {
             const cx = (sh.x1 + sh.x2) / 2, cy = (sh.y1 + sh.y2) / 2;
             const rx = Math.abs(sh.x2 - sh.x1) / 2, ry = Math.abs(sh.y2 - sh.y1) / 2;
@@ -167,6 +218,7 @@ Item {
                 const px = cx + Math.cos(a) * (rx + j), py = cy + Math.sin(a) * (ry + j);
                 if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
+            ctx.closePath();
         } else {
             root.traceSegment(ctx, sh.x1, sh.y1, sh.x2, sh.y2, sh.rough, sh.seed);
             if (sh.kind === "arrow") {
@@ -177,6 +229,12 @@ Item {
                 ctx.moveTo(sh.x2, sh.y2);
                 ctx.lineTo(sh.x2 - head * Math.cos(ang + 0.45), sh.y2 - head * Math.sin(ang + 0.45));
             }
+        }
+        if (sh.filled && (sh.kind === "rect" || sh.kind === "diamond" || sh.kind === "ellipse")) {
+            ctx.save();
+            ctx.globalAlpha = 0.16;
+            ctx.fill();
+            ctx.restore();
         }
         ctx.stroke();
         ctx.restore();
@@ -260,6 +318,13 @@ Item {
                 for (let i = 1; i < root.lassoPoly.length; i++) ctx.lineTo(root.lassoPoly[i][0], root.lassoPoly[i][1]);
                 ctx.stroke();
             }
+            const bounds = Logic.selectionBounds(root.doc, root.selection);
+            if (bounds) {
+                ctx.strokeStyle = String(InkSkin.accent);
+                ctx.lineWidth = 1.5 / root.zoom;
+                ctx.setLineDash([5 / root.zoom, 4 / root.zoom]);
+                ctx.strokeRect(bounds.x, bounds.y, bounds.w, bounds.h);
+            }
             ctx.restore();
         }
     }
@@ -330,7 +395,7 @@ Item {
             if (Logic.isShapeTool(root.tool)) {
                 root.activeShape = {
                     kind: root.tool, x1: w[0], y1: w[1], x2: w[0], y2: w[1],
-                    color: root.colorId, size: root.strokeSize, rough: root.roughShapes, seed: Date.now() % 99991
+                    color: root.colorId, size: root.strokeSize, rough: root.roughShapes, filled: root.fillShapes, seed: Date.now() % 99991
                 };
                 live.requestPaint();
                 return;

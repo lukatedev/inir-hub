@@ -6,8 +6,8 @@
 var FORMAT_VERSION = 1;
 
 var BACKGROUNDS = ["plain", "grid", "dots", "lines"];
-var TOOLS = ["pen", "highlighter", "eraser", "lasso", "rect", "ellipse", "line", "arrow", "text"];
-var SHAPE_TOOLS = ["rect", "ellipse", "line", "arrow"];
+var TOOLS = ["pen", "highlighter", "eraser", "lasso", "rect", "diamond", "ellipse", "line", "arrow", "text"];
+var SHAPE_TOOLS = ["rect", "diamond", "ellipse", "line", "arrow"];
 var SIZES = [3, 6, 12, 20];
 
 // Fixed ink palette: "ink" and "accent" resolve from the active family's skin; the 8 swatches are user-chosen inks.
@@ -63,7 +63,7 @@ function cleanShape(sh) {
     var size = Math.max(1, Math.min(80, Number(sh.size) || 4));
     var color = typeof sh.color === "string" && sh.color !== "" ? sh.color : "ink";
     var seed = Math.abs(Math.floor(Number(sh.seed) || 1)) % 100000;
-    return { kind: sh.kind, x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2), color: color, size: size, rough: !!sh.rough, seed: seed };
+    return { kind: sh.kind, x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2), color: color, size: size, rough: !!sh.rough, filled: !!sh.filled, seed: seed };
 }
 
 function cleanText(t) {
@@ -251,7 +251,7 @@ function translateSelection(doc, sel, dx, dy) {
         return {
             kind: sh.kind, x1: round2(sh.x1 + dx), y1: round2(sh.y1 + dy),
             x2: round2(sh.x2 + dx), y2: round2(sh.y2 + dy),
-            color: sh.color, size: sh.size, rough: sh.rough, seed: sh.seed
+            color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed
         };
     });
     var texts = doc.texts.map(function (t, idx) {
@@ -259,6 +259,59 @@ function translateSelection(doc, sel, dx, dy) {
         return { x: round2(t.x + dx), y: round2(t.y + dy), text: t.text, color: t.color, size: t.size };
     });
     return { version: FORMAT_VERSION, bg: validBg(doc.bg), strokes: strokes, shapes: shapes, texts: texts };
+}
+
+function selectAll(doc) {
+    return {
+        strokes: doc.strokes.map(function (_, i) { return i; }),
+        shapes: doc.shapes.map(function (_, i) { return i; }),
+        texts: doc.texts.map(function (_, i) { return i; })
+    };
+}
+
+function deleteSelection(doc, sel) {
+    if (!hasSelection(sel)) return doc;
+    return withDoc(doc, {
+        strokes: doc.strokes.filter(function (_, i) { return sel.strokes.indexOf(i) < 0; }),
+        shapes: doc.shapes.filter(function (_, i) { return sel.shapes.indexOf(i) < 0; }),
+        texts: doc.texts.filter(function (_, i) { return sel.texts.indexOf(i) < 0; })
+    });
+}
+
+function duplicateSelection(doc, sel, dx, dy) {
+    if (!hasSelection(sel)) return { doc: doc, sel: sel };
+    var ox = Number(dx) || 24, oy = Number(dy) || 24;
+    var nextStrokes = doc.strokes.slice(), nextShapes = doc.shapes.slice(), nextTexts = doc.texts.slice();
+    var newSel = { strokes: [], shapes: [], texts: [] };
+    sel.strokes.forEach(function (i) {
+        var s = doc.strokes[i];
+        if (!s) return;
+        newSel.strokes.push(nextStrokes.length);
+        nextStrokes.push({ tool: s.tool, color: s.color, size: s.size, points: s.points.map(function (p) { return [round2(p[0] + ox), round2(p[1] + oy), p[2]]; }) });
+    });
+    sel.shapes.forEach(function (i) {
+        var sh = doc.shapes[i];
+        if (!sh) return;
+        newSel.shapes.push(nextShapes.length);
+        nextShapes.push({ kind: sh.kind, x1: round2(sh.x1 + ox), y1: round2(sh.y1 + oy), x2: round2(sh.x2 + ox), y2: round2(sh.y2 + oy), color: sh.color, size: sh.size, rough: sh.rough, filled: !!sh.filled, seed: sh.seed + 7 });
+    });
+    sel.texts.forEach(function (i) {
+        var t = doc.texts[i];
+        if (!t) return;
+        newSel.texts.push(nextTexts.length);
+        nextTexts.push({ x: round2(t.x + ox), y: round2(t.y + oy), text: t.text, color: t.color, size: t.size });
+    });
+    return { doc: withDoc(doc, { strokes: nextStrokes, shapes: nextShapes, texts: nextTexts }), sel: newSel };
+}
+
+function selectionBounds(doc, sel) {
+    if (!hasSelection(sel)) return null;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    function grow(x, y) { if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+    sel.strokes.forEach(function (i) { var s = doc.strokes[i]; if (s) s.points.forEach(function (p) { grow(p[0], p[1]); }); });
+    sel.shapes.forEach(function (i) { var sh = doc.shapes[i]; if (sh) { grow(sh.x1, sh.y1); grow(sh.x2, sh.y2); } });
+    sel.texts.forEach(function (i) { var t = doc.texts[i]; if (t) { grow(t.x, t.y - t.size); grow(t.x + t.text.length * t.size * 0.6, t.y + 4); } });
+    return isFinite(minX) ? { x: minX - 8, y: minY - 8, w: (maxX - minX) + 16, h: (maxY - minY) + 16 } : null;
 }
 
 function withDoc(doc, patch) {

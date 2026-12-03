@@ -87,4 +87,20 @@ group("palette and zoom clamping", () => {
     assert.strictEqual(B.clampZoom(10), 4.0);
 });
 
+group("diamond, filled, selectAll, duplicate and delete selection", () => {
+    let doc = B.emptyDoc();
+    doc = B.appendShape(doc, { kind: "diamond", x1: 0, y1: 0, x2: 40, y2: 40, color: "purple", size: 4, rough: false, filled: true, seed: 3 });
+    assert.strictEqual(doc.shapes[0].kind, "diamond");
+    assert.strictEqual(doc.shapes[0].filled, true);
+    const all = B.selectAll(doc);
+    assert.deepStrictEqual(all.shapes, [0]);
+    const b = B.selectionBounds(doc, all);
+    assert.ok(b && b.w > 40 && b.h > 40);
+    const dup = B.duplicateSelection(doc, all, 20, 20);
+    assert.strictEqual(dup.doc.shapes.length, 2);
+    assert.strictEqual(dup.doc.shapes[1].x1, 20);
+    const afterDel = B.deleteSelection(dup.doc, dup.sel);
+    assert.strictEqual(afterDel.shapes.length, 1);
+});
+
 console.log(`board logic: ${groups} groups ok`);
