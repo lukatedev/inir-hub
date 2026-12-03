@@ -21,7 +21,8 @@ TestCase {
             config: { appearance: { palette: { type: "scheme-tonal-spot" } } },
             presetGroups: ["theme"]
         };
-        const rows = Catalog.build(preset);
+        const flat = Logic.flatten(preset);
+        const rows = Catalog.build(flat, []);
         verify(rows.curated.length + rows.more.length >= 1);
     }
 
