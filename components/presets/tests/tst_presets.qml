@@ -22,7 +22,7 @@ TestCase {
             presetGroups: ["theme"]
         };
         const flat = Logic.flatten(preset);
-        const rows = Catalog.build(flat, [], "iris", s => s);
+        const rows = Catalog.build(flat, ["theme"], "iris", [], () => "theme");
         verify(rows.curated.length + rows.more.length >= 1);
     }
 
