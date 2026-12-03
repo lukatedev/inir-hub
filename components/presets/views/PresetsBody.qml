@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.services
+import qs.modules.common
 import "../skin"
 import "../state"
 import "../logic/PresetLogic.js" as Logic
