@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-11T21:24:14Z",
+ "generated": "2026-12-12T20:05:30Z",
  "items": {
   "afterglyph": {
    "downloads": 0,
-   "installs": 199,
+   "installs": 205,
    "up": 5,
    "down": 0,
    "reactions": {
@@ -12,7 +12,7 @@
   },
   "airisu": {
    "downloads": 1,
-   "installs": 1457,
+   "installs": 1451,
    "up": 19,
    "down": 0,
    "reactions": {
@@ -23,7 +23,7 @@
   },
   "countdown": {
    "downloads": 2,
-   "installs": 132,
+   "installs": 133,
    "up": 5,
    "down": 0,
    "reactions": {
@@ -32,13 +32,13 @@
   },
   "dev-stats": {
    "downloads": 0,
-   "installs": 89,
+   "installs": 90,
    "up": 1,
    "down": 0
   },
   "excalidraw": {
    "downloads": 1,
-   "installs": 125,
+   "installs": 126,
    "up": 3,
    "down": 0
   },
@@ -53,19 +53,19 @@
   },
   "ii": {
    "downloads": 1,
-   "installs": 2216,
+   "installs": 2282,
    "up": 10,
    "down": 0
   },
   "inir-docker": {
    "downloads": 0,
-   "installs": 151,
+   "installs": 152,
    "up": 3,
    "down": 0
   },
   "inircam": {
    "downloads": 0,
-   "installs": 902,
+   "installs": 896,
    "up": 6,
    "down": 0
   },
@@ -77,7 +77,7 @@
   },
   "inirconnect": {
    "downloads": 0,
-   "installs": 847,
+   "installs": 842,
    "up": 11,
    "down": 2,
    "reactions": {
@@ -86,7 +86,7 @@
   },
   "iris": {
    "downloads": 1,
-   "installs": 2183,
+   "installs": 2249,
    "up": 21,
    "down": 0,
    "reactions": {
@@ -97,7 +97,7 @@
   },
   "media-corner": {
    "downloads": 0,
-   "installs": 1093,
+   "installs": 1086,
    "up": 6,
    "down": 3,
    "reactions": {
@@ -106,13 +106,13 @@
   },
   "moss-garden": {
    "downloads": 1,
-   "installs": 168,
+   "installs": 172,
    "up": 2,
    "down": 0
   },
   "paper-lantern": {
    "downloads": 1,
-   "installs": 127,
+   "installs": 128,
    "up": 4,
    "down": 0,
    "reactions": {
@@ -121,7 +121,7 @@
   },
   "prism": {
    "downloads": 0,
-   "installs": 1216,
+   "installs": 1207,
    "up": 4,
    "down": 0
   },
@@ -136,25 +136,25 @@
   },
   "shell-line": {
    "downloads": 1,
-   "installs": 137,
+   "installs": 136,
    "up": 1,
    "down": 0
   },
   "tidepool": {
    "downloads": 1,
-   "installs": 202,
+   "installs": 205,
    "up": 0,
    "down": 0
   },
   "video-editor": {
    "downloads": 0,
-   "installs": 742,
+   "installs": 733,
    "up": 3,
    "down": 0
   },
   "waffle": {
    "downloads": 1,
-   "installs": 2117,
+   "installs": 2184,
    "up": 1,
    "down": 0
   }
