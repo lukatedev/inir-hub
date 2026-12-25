@@ -7,3 +7,9 @@ PrField 1.0 PrField.qml
 PrMenu 1.0 PrMenu.qml
 PrSelect 1.0 PrSelect.qml
 PrSheet 1.0 PrSheet.qml
+PrSwitch 1.0 PrSwitch.qml
+PrSlider 1.0 PrSlider.qml
+PrStepper 1.0 PrStepper.qml
+PrSwatch 1.0 PrSwatch.qml
+PrSegmented 1.0 PrSegmented.qml
+PrFontField 1.0 PrFontField.qml

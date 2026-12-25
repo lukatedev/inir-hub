@@ -50,6 +50,81 @@ const tests = {
         assert.ok(Number.isNaN(L.madeMs("nope")));
         assert.ok(Number.isNaN(L.madeMs(undefined)));
     },
+    "takenNames counts every preset file of the folder, also the ones that could not be read"() {
+        const presets = [
+            { folder: "", name: "Blue Sky", file: "/r/blue-sky.look.json" },
+            { folder: "W", name: "Night", file: "/r/W/night.look.json" }
+        ];
+        const files = ["blue-sky.look.json", "broken.look.json", "W/night.look.json", "W/bad.look.json"];
+        assert.deepEqual(L.takenNames("/r", presets, files, "", ""), ["Blue Sky", "blue-sky", "broken"]);
+        assert.deepEqual(L.takenNames("/r", presets, files, "W", "/r/W/night.look.json"), ["bad"]);
+        assert.deepEqual(L.takenNames("/r", [], [], "W", ""), []);
+    },
+    "moveOutcome refuses a taken target and a move that did not happen"() {
+        assert.equal(L.moveOutcome(true, -1, true), "exists");
+        assert.equal(L.moveOutcome(false, 0, false), "ok");
+        // mv -n answers 0 when it skips: the source still there means nothing moved.
+        assert.equal(L.moveOutcome(false, 0, true), "failed");
+        assert.equal(L.moveOutcome(false, 1, false), "failed");
+    },
+    "listState says what the empty list means, and a folder that could not be read"() {
+        assert.equal(L.listState(false, false, 0, 0), "reading");
+        assert.equal(L.listState(false, true, 0, 0), "failed");
+        assert.equal(L.listState(true, true, 3, 0), "failed");
+        assert.equal(L.listState(true, false, 0, 0), "empty");
+        assert.equal(L.listState(true, false, 2, 0), "emptyFolder");
+        assert.equal(L.listState(true, true, 2, 2), "list");
+    },
+    "scopeOf keeps one folder, or every folder, by name"() {
+        const presets = [{ name: "b", folder: "W" }, { name: "A", folder: "" }, { name: "c", folder: "W" }];
+        assert.deepEqual(L.scopeOf(presets, "").map(p => p.name), ["A", "b", "c"]);
+        assert.deepEqual(L.scopeOf(presets, "W").map(p => p.name), ["b", "c"]);
+        assert.deepEqual(L.scopeOf(presets, "X"), []);
+        assert.deepEqual(presets.map(p => p.name), ["b", "A", "c"]);
+    },
+    "nextName goes round the names after the last one applied"() {
+        assert.equal(L.nextName(["A", "b", "c"], "b"), "c");
+        assert.equal(L.nextName(["A", "b", "c"], "C"), "A");
+        assert.equal(L.nextName(["A", "b", "c"], "gone"), "A");
+        assert.equal(L.nextName(["A", "b", "c"], ""), "A");
+        assert.equal(L.nextName([], "A"), "");
+    },
+    "randomName never repeats the last one when there is another"() {
+        assert.equal(L.randomName(["A", "b"], "a", 0), "b");
+        assert.equal(L.randomName(["A", "b"], "a", 0.99), "b");
+        assert.equal(L.randomName(["A", "b", "c"], "b", 0.5), "c");
+        assert.equal(L.randomName(["A", "b", "c"], "b", 0), "A");
+        assert.equal(L.randomName(["A"], "A", 0.3), "A");
+        assert.equal(L.randomName([], "A", 0.3), "");
+    },
+    "expandPath reads ~ and wants an absolute path"() {
+        assert.equal(L.expandPath(" ~/Downloads/a.look.json ", "/home/u"), "/home/u/Downloads/a.look.json");
+        assert.equal(L.expandPath("~", "/home/u"), "/home/u");
+        assert.equal(L.expandPath("/srv/presets///", "/home/u"), "/srv/presets");
+        assert.equal(L.expandPath("presets", "/home/u"), "");
+        assert.equal(L.expandPath("~other/x", "/home/u"), "");
+        assert.equal(L.expandPath("", "/home/u"), "");
+    },
+    "isTrashStamp accepts only the epoch names Presets makes"() {
+        assert.equal(L.isTrashStamp("1795732832474"), true);
+        assert.equal(L.isTrashStamp("179573283247"), false);
+        assert.equal(L.isTrashStamp("17957328324740"), false);
+        assert.equal(L.isTrashStamp("notes"), false);
+        assert.equal(L.isTrashStamp("1795732832474.bak"), false);
+        assert.equal(L.isTrashStamp(""), false);
+    },
+    "parseTrash groups what each trash entry holds, newest first"() {
+        const text = [
+            "d\t1700000000000", "f\t1700000000000/a.look.json",
+            "d\t1800000000000", "d\t1800000000000/Work", "f\t1800000000000/Work/b.look.json", "f\t1800000000000/Work/notes.txt",
+            "d\tmine", "f\tmine/c.look.json", "d\t1900000000000/../x", ""
+        ].join("\n");
+        assert.deepEqual(L.parseTrash(text), [
+            { stamp: "1800000000000", ms: 1800000000000, files: ["Work/b.look.json"], dirs: ["Work"] },
+            { stamp: "1700000000000", ms: 1700000000000, files: ["a.look.json"], dirs: [] }
+        ]);
+        assert.deepEqual(L.parseTrash(""), []);
+    },
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");

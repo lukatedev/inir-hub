@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 
 // The presets folder: what is in it and every change to it. Each change is one command run with an argument list
-// (mkdir, mv, rm, find, inir look ...) or one small file written; the list is read again afterwards.
+// (mkdir, mv, rm, find, test, inir look ...) or one small file written; the list is read again afterwards.
 
 import QtQuick
 import Quickshell
@@ -15,19 +15,25 @@ Item {
     required property string rootDir
     property var folders: []
     property var presets: []
+    // Every *.look.json listed in the folder (paths inside it), also the ones that could not be read.
+    property var files: []
     property string selectedFolder: ""
     property bool busy: false
     property bool loaded: false
+    // The last read of the folder failed: the list says so and offers to try again.
+    property bool loadFailed: false
     property bool scanning: false
     property int skipped: 0
     property string message: ""
     property bool ok: true
     property string previewText: ""
     property bool canUndo: false
-    property bool withWallpaper: true
+    // The name of the file the last apply imported: inir's snapshot from before it names it.
+    property string lastApply: ""
 
     signal done(bool ok, string message)
     signal groupsReady(var ids)
+    signal applied(string name)
 
     function presetAt(file: string): var {
         return root.presets.find(p => p.file === file) ?? null;
@@ -113,12 +119,14 @@ Item {
 
     // Reads the folder again. Not tied to busy: the caller decides.
     function reload(done: var): void {
+        root.loadFailed = false;
         root.run(["mkdir", "-p", "--", root.rootDir], () => root.run([
             "find", root.rootDir, "-mindepth", "1", "-maxdepth", "2", "-name", ".*", "-prune",
             "-o", "-type", "d", "-printf", "d\t%P\n",
             "-o", "-type", "f", "-name", "*" + Files.EXT, "-printf", "f\t%P\n"
         ], (code, text) => {
             if (code !== 0) {
+                root.loadFailed = true;
                 root.finish(false, Translation.tr("Could not read the presets folder."));
                 return;
             }
@@ -132,6 +140,7 @@ Item {
             });
             entries.sort(Files.byName);
             root.folders = listing.folders;
+            root.files = listing.files;
             root.presets = entries;
             root.skipped = bad;
             if (root.selectedFolder !== "" && listing.folders.indexOf(root.selectedFolder) < 0) root.selectedFolder = "";
@@ -170,12 +179,23 @@ Item {
         });
     }
 
+    // Moves src to dst only when dst is free, and checks that it moved: mv -n answers 0 also when it skips.
+    // done("ok" | "exists" | "failed").
+    function moveNew(src: string, dst: string, done: var): void {
+        root.run(["test", "-e", dst], before => {
+            if (before === 0) { done(Files.moveOutcome(true, -1, true)); return; }
+            root.run(["mv", "-T", "-n", "--", src, dst], code => root.run(["test", "-e", src], after => {
+                done(Files.moveOutcome(false, code, after === 0));
+            }));
+        });
+    }
+
     // The trash is ROOT/.trash/<epochMs>/<path inside the presets folder>.
     function toTrash(rel: string, failure: string, success: string): void {
         const dest = Files.trashDest(root.rootDir, String(Date.now()), rel);
-        root.run(["mkdir", "-p", "--", dest.slice(0, dest.lastIndexOf("/"))], () => root.run(
-            ["mv", "-T", "-n", "--", root.rootDir + "/" + rel, dest], code => {
-                if (code !== 0) root.finish(false, failure); else root.settled(success);
+        root.run(["mkdir", "-p", "--", dest.slice(0, dest.lastIndexOf("/"))], () => root.moveNew(
+            root.rootDir + "/" + rel, dest, result => {
+                if (result !== "ok") root.finish(false, failure); else root.settled(success);
             }));
     }
 
@@ -196,8 +216,9 @@ Item {
         const clean = Files.cleanFolder(to);
         if (!root.begin()) return;
         if (clean === "" || (clean.toLowerCase() !== from.toLowerCase() && root.folderExists(clean))) { root.finish(false, Translation.tr("That name cannot be used.")); return; }
-        root.run(["mv", "-T", "-n", "--", root.rootDir + "/" + from, root.rootDir + "/" + clean], code => {
-            if (code !== 0) { root.finish(false, Translation.tr("Could not rename the folder.")); return; }
+        root.moveNew(root.rootDir + "/" + from, root.rootDir + "/" + clean, result => {
+            if (result === "exists") { root.finish(false, Translation.tr("That name cannot be used.")); return; }
+            if (result !== "ok") { root.finish(false, Translation.tr("Could not rename the folder.")); return; }
             if (root.selectedFolder === from) root.selectedFolder = clean;
             root.settled(Translation.tr("Folder renamed to %1.").arg(clean));
         });
@@ -209,13 +230,7 @@ Item {
     }
 
     function takenNames(folder: string, except: string): var {
-        const names = [];
-        root.presets.forEach(p => {
-            if (p.folder !== folder || p.file === except) return;
-            names.push(p.name);
-            names.push(Files.stem(p.file));
-        });
-        return names;
+        return Files.takenNames(root.rootDir, root.presets, root.files, folder, except);
     }
 
     function savePreset(name: string, folder: string, groupIds: var): void {
@@ -228,10 +243,11 @@ Item {
             const out = Logic.filterLook(look, groupIds);
             out.presetName = unique;
             const file = Files.fileFor(root.rootDir, folder, Logic.slug(unique));
-            root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => {
+            root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => root.run(["test", "-e", file], taken => {
+                if (taken === 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
                 if (!root.writeText(file, JSON.stringify(out, null, 2))) { root.finish(false, Translation.tr("Could not save the preset.")); return; }
                 root.settled(Translation.tr("Saved %1.").arg(unique));
-            });
+            }));
         });
     }
 
@@ -252,6 +268,36 @@ Item {
         root.exportCurrent((look, reason) => {
             if (look === null) root.finish(false, reason); else write(Logic.mergeUpdate(old, look, groupIds));
         });
+    }
+
+    // Writes preset as a new file named after its presetName in folder, never over an existing one.
+    function writeNew(folder: string, preset: var, message: string): void {
+        const file = Files.fileFor(root.rootDir, folder, Logic.slug(preset.presetName));
+        root.run(["mkdir", "-p", "--", file.slice(0, file.lastIndexOf("/"))], () => root.run(["test", "-e", file], taken => {
+            if (taken === 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
+            if (!root.writeText(file, JSON.stringify(preset, null, 2))) { root.finish(false, Translation.tr("Could not save the preset.")); return; }
+            root.settled(message);
+        }));
+    }
+    function duplicatePreset(file: string): void {
+        if (!root.begin()) return;
+        const info = root.presetAt(file);
+        const look = info === null ? null : root.readPreset(file);
+        if (look === null) { root.finish(false, Translation.tr("Could not read the preset.")); return; }
+        look.presetName = Logic.uniqueName(Translation.tr("%1 (copy)").arg(info.name), root.takenNames(info.folder, ""));
+        root.writeNew(info.folder, look, Translation.tr("Saved %1.").arg(look.presetName));
+    }
+    // A look file from anywhere (a path the person typed, ~ allowed) becomes a preset in folder.
+    function importFile(path: string, folder: string): void {
+        if (!root.begin()) return;
+        const full = Files.expandPath(path, Quickshell.env("HOME"));
+        if (full === "" || (folder !== "" && !root.folderExists(folder))) { root.finish(false, Translation.tr("Enter the full path of a look file.")); return; }
+        const text = root.readText(full);
+        if (text === null) { root.finish(false, Translation.tr("Could not read %1.").arg(full)); return; }
+        const preset = Logic.importLook(text, Files.stem(full));
+        if (preset === null) { root.finish(false, Translation.tr("That file is not a look file with settings Presets keeps.")); return; }
+        preset.presetName = Logic.uniqueName(preset.presetName, root.takenNames(folder, ""));
+        root.writeNew(folder, preset, Translation.tr("Imported %1.").arg(preset.presetName));
     }
 
     function readPreset(file: string): var {
@@ -285,8 +331,10 @@ Item {
             root.settled(Translation.tr("Renamed to %1.").arg(clean));
         };
         if (target === file) { write(); return; }
-        root.run(["mv", "-T", "-n", "--", file, target], code => {
-            if (code !== 0) root.finish(false, Translation.tr("Could not rename the preset.")); else write();
+        root.moveNew(file, target, result => {
+            if (result === "exists") root.finish(false, Translation.tr("A preset with that name already exists there."));
+            else if (result !== "ok") root.finish(false, Translation.tr("Could not rename the preset."));
+            else write();
         });
     }
 
@@ -298,8 +346,9 @@ Item {
         const slugs = root.takenNames(folder, "").map(Logic.slug);
         if (slugs.indexOf(Logic.slug(info.name)) >= 0 || slugs.indexOf(Files.stem(file)) >= 0) { root.finish(false, Translation.tr("A preset with that name already exists there.")); return; }
         const target = Files.fileFor(root.rootDir, folder, Files.stem(file));
-        root.run(["mv", "-T", "-n", "--", file, target], code => {
-            if (code !== 0) root.finish(false, Translation.tr("Could not move the preset."));
+        root.moveNew(file, target, result => {
+            if (result === "exists") root.finish(false, Translation.tr("A preset with that name already exists there."));
+            else if (result !== "ok") root.finish(false, Translation.tr("Could not move the preset."));
             else root.settled(Translation.tr("Moved %1.").arg(info.name));
         });
     }
@@ -313,15 +362,16 @@ Item {
     }
 
     // The preset is laid over the current look first: inir treats every setting missing from an imported file as a default.
-    // done(ok, text): the import's output, or the reason it failed.
-    function importMerged(file: string, withWallpaper: bool, dry: bool, done: var): void {
+    // groupIds: the preset's groups to apply (undefined: all of them). done(ok, text): the import's output, or the reason it failed.
+    function importMerged(file: string, withWallpaper: bool, dry: bool, groupIds: var, done: var): void {
         const text = root.readText(file);
         const preset = text === null ? null : Logic.parsePreset(text);
         if (preset === null) { done(false, Translation.tr("Could not read the preset.")); return; }
         root.exportCurrent(look => {
             if (look === null) { done(false, Translation.tr("Could not read the current look.")); return; }
-            const merged = root.rootDir + "/" + Files.WORK + "/apply-" + Date.now() + Files.EXT;
-            if (!root.writeText(merged, JSON.stringify(Logic.overlay(look, preset)))) {
+            const name = "apply-" + Date.now() + Files.EXT;
+            const merged = root.rootDir + "/" + Files.WORK + "/" + name;
+            if (!root.writeText(merged, JSON.stringify(Logic.overlay(look, preset, groupIds)))) {
                 root.run(["rm", "-f", "--", merged]);
                 done(false, Translation.tr("Could not write the temporary file."));
                 return;
@@ -329,37 +379,45 @@ Item {
             const argv = ["inir", "look", "import", merged].concat(withWallpaper ? [] : ["--no-wallpaper"], dry ? ["--dry-run"] : []);
             root.run(argv, (code, out) => {
                 root.run(["rm", "-f", "--", merged]);
+                if (code === 0 && !dry) root.lastApply = name;
                 done(code === 0, code === 0 ? out : Files.firstLine(out));
             });
         });
     }
 
-    // These two are the only ones that change the desktop: the look is imported, or the last snapshot is restored.
-    function applyPreset(file: string, withWallpaper: bool): void {
+    // The only one here that changes the desktop: the look is imported (LookHistory restores snapshots).
+    function applyPreset(file: string, withWallpaper: bool, groupIds: var): void {
         if (!root.begin()) return;
         const info = root.presetAt(file);
         if (info === null) { root.finish(false, Translation.tr("Could not read the preset.")); return; }
-        root.importMerged(file, withWallpaper, false, (ok, out) => {
+        root.importMerged(file, withWallpaper, false, groupIds, (ok, out) => {
             if (!ok) { root.finish(false, out || Translation.tr("Could not apply the preset.")); return; }
             root.canUndo = true;
+            root.applied(info.name);
             root.finish(true, Translation.tr("Applied %1.").arg(info.name));
         });
     }
-    function previewApply(file: string): void {
+    function previewApply(file: string, withWallpaper: bool, groupIds: var): void {
         if (!root.begin()) return;
         root.previewText = "";
-        root.importMerged(file, root.withWallpaper, true, (ok, out) => {
+        root.importMerged(file, withWallpaper, true, groupIds, (ok, out) => {
             if (!ok) { root.finish(false, out || Translation.tr("Could not read the changes.")); return; }
             root.previewText = out.trim() !== "" ? out.trim() : Translation.tr("Nothing would change.");
             root.finish(true, "");
         });
     }
-    function undo(): void {
+    function exportPreset(file: string, rawPath: string): void {
         if (!root.begin()) return;
-        root.run(["inir", "look", "restore", "1"], (code, out) => {
-            if (code !== 0) { root.finish(false, Files.firstLine(out) || Translation.tr("Could not undo.")); return; }
-            root.canUndo = false;
-            root.finish(true, Translation.tr("The look before the last apply is back."));
+        let dest = Files.expandPath(rawPath, Directories.homePath);
+        if (dest === "") { root.finish(false, Translation.tr("Use an absolute path to a file, without \"..\".")); return; }
+        if (!/\.json$/i.test(dest)) dest += ".look.json";
+        if (dest === file) { root.finish(false, Translation.tr("A file with that name already exists there.")); return; }
+        root.run(["test", "-e", dest], existsCode => {
+            if (existsCode === 0) { root.finish(false, Translation.tr("A file with that name already exists there.")); return; }
+            root.run(["cp", "-n", "--", file, dest], code => {
+                if (code !== 0) { root.finish(false, Translation.tr("Could not export the preset.")); return; }
+                root.finish(true, Translation.tr("Exported to %1").arg(dest));
+            });
         });
     }
 }
