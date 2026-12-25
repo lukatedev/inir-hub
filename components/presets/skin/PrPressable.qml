@@ -10,7 +10,7 @@ Rectangle {
     readonly property bool pressed: tap.pressed
     signal clicked()
 
-    activeFocusOnTab: root.enabled
+    activeFocusOnTab: true
     Accessible.role: root.role
     Accessible.name: root.name
     Accessible.focusable: true

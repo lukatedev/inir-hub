@@ -391,13 +391,15 @@ function changes(currentLook, preset, groupIds, withWallpaper) {
         rows.push({ text: "wallpaper", group: "wallpaper", from: now || undefined, to: next });
     const before = {};
     flatten(currentLook).forEach(row => before[row.text] = row);
+    // Not delete before[…]: Qt's engine can still list deleted keys of a big object.
+    const kept = new Set();
     flatten(target).forEach(row => {
         const old = ownValue(before, row.text);
-        delete before[row.text];
+        kept.add(row.text);
         if (old === undefined || JSON.stringify(old.value) !== JSON.stringify(row.value))
             rows.push({ text: row.text, group: row.group, from: old === undefined ? undefined : old.value, to: row.value });
     });
-    Object.keys(before).forEach(text => rows.push({ text: text, group: before[text].group, from: before[text].value, to: undefined }));
+    Object.keys(before).filter(text => !kept.has(text)).forEach(text => rows.push({ text: text, group: before[text].group, from: before[text].value, to: undefined }));
     return rows;
 }
 

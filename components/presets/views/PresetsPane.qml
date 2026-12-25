@@ -75,61 +75,65 @@ Rectangle {
             wrapMode: Text.Wrap; elide: Text.ElideNone; role: "meta"; color: PrSkin.muted
             text: root.store.skipped === 1 ? Translation.tr("1 file in the folder is not a preset and is ignored.") : Translation.tr("%1 files in the folder are not presets and are ignored.").arg(root.store.skipped)
         }
-        GridView {
-            id: grid
-            readonly property int columns: Math.max(1, Math.floor(width / (PrSkin.body * 15)))
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            cellWidth: Math.floor((width - PrSkin.small) / columns)
-            cellHeight: Math.round((cellWidth - PrSkin.gap - PrSkin.small * 2) * 10 / 16 + PrSkin.small * 3.5 + PrSkin.body * 3.2 + PrSkin.gap)
-            model: root.shown
-            currentIndex: -1
-            highlightFollowsCurrentItem: true
-            activeFocusOnTab: root.shown.length > 0
-            Accessible.role: Accessible.List
-            Accessible.name: root.heading
-            ScrollBar.vertical: PrScrollBar {}
-            function go(to: int): void {
-                if (root.shown.length === 0) return;
-                root.picked(root.shown[Math.max(0, Math.min(root.shown.length - 1, to))].file, false);
-            }
-            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && root.begun) go(0)
-            Keys.onLeftPressed: go(currentIndex - 1)
-            Keys.onRightPressed: go(currentIndex + 1)
-            Keys.onUpPressed: currentIndex < columns ? search.focusField() : go(currentIndex - columns)
-            Keys.onDownPressed: go(currentIndex + columns)
-            Keys.onReturnPressed: event => grid.enter(event)
-            Keys.onEnterPressed: event => grid.enter(event)
-            Keys.onSpacePressed: if (currentIndex >= 0) root.picked(root.shown[currentIndex].file, true)
-            Keys.onDeletePressed: if (currentIndex >= 0) root.deleteRequested()
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_F2 && currentIndex >= 0) root.renameRequested();
-                else if (event.key === Qt.Key_Home) grid.go(0);
-                else if (event.key === Qt.Key_End) grid.go(root.shown.length - 1);
-                else return;
-                event.accepted = true;
-            }
-            function enter(event: var): void {
-                if (event.isAutoRepeat || currentIndex < 0) return;
-                if (root.narrow) root.picked(root.shown[currentIndex].file, true); else root.applyRequested();
-            }
-            delegate: Item {
-                id: cell
-                required property var modelData
-                required property int index
-                width: grid.cellWidth
-                height: grid.cellHeight
-                LookCard {
-                    anchors.fill: parent
-                    anchors.margins: PrSkin.gap / 2
-                    preset: cell.modelData
-                    differs: root.store.differs[cell.modelData.file] ?? -1
-                    chosen: root.current === cell.modelData.file
-                    keyed: grid.activeFocus && grid.currentIndex === cell.index
-                    showFolder: root.store.selectedFolder === ""
-                    onClicked: { grid.forceActiveFocus(Qt.MouseFocusReason); root.picked(cell.modelData.file, true); }
+            GridView {
+                id: grid
+                anchors.fill: parent
+                readonly property int columns: Math.max(1, Math.floor(width / (PrSkin.body * 15)))
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                cellWidth: Math.floor((width - PrSkin.small) / columns)
+                cellHeight: Math.round((cellWidth - PrSkin.gap - PrSkin.small * 2) * 10 / 16 + PrSkin.small * 3.5 + PrSkin.body * 3.2 + PrSkin.gap)
+                model: root.shown
+                currentIndex: -1
+                highlightFollowsCurrentItem: true
+                enabled: root.shown.length > 0
+                activeFocusOnTab: true
+                Accessible.role: Accessible.List
+                Accessible.name: root.heading
+                ScrollBar.vertical: PrScrollBar {}
+                function go(to: int): void {
+                    if (root.shown.length === 0) return;
+                    root.picked(root.shown[Math.max(0, Math.min(root.shown.length - 1, to))].file, false);
+                }
+                onActiveFocusChanged: if (activeFocus && currentIndex < 0 && root.begun) go(0)
+                Keys.onLeftPressed: go(currentIndex - 1)
+                Keys.onRightPressed: go(currentIndex + 1)
+                Keys.onUpPressed: currentIndex < columns ? search.focusField() : go(currentIndex - columns)
+                Keys.onDownPressed: go(currentIndex + columns)
+                Keys.onReturnPressed: event => grid.enter(event)
+                Keys.onEnterPressed: event => grid.enter(event)
+                Keys.onSpacePressed: if (currentIndex >= 0) root.picked(root.shown[currentIndex].file, true)
+                Keys.onDeletePressed: if (currentIndex >= 0) root.deleteRequested()
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_F2 && currentIndex >= 0) root.renameRequested();
+                    else if (event.key === Qt.Key_Home) grid.go(0);
+                    else if (event.key === Qt.Key_End) grid.go(root.shown.length - 1);
+                    else return;
+                    event.accepted = true;
+                }
+                function enter(event: var): void {
+                    if (event.isAutoRepeat || currentIndex < 0) return;
+                    if (root.narrow) root.picked(root.shown[currentIndex].file, true); else root.applyRequested();
+                }
+                delegate: Item {
+                    id: cell
+                    required property var modelData
+                    required property int index
+                    width: grid.cellWidth
+                    height: grid.cellHeight
+                    LookCard {
+                        anchors.fill: parent
+                        anchors.margins: PrSkin.gap / 2
+                        preset: cell.modelData
+                        differs: root.store.differs[cell.modelData.file] ?? -1
+                        chosen: root.current === cell.modelData.file
+                        keyed: grid.activeFocus && grid.currentIndex === cell.index
+                        showFolder: root.store.selectedFolder === ""
+                        onClicked: { grid.forceActiveFocus(Qt.MouseFocusReason); root.picked(cell.modelData.file, true); }
+                    }
                 }
             }
             ColumnLayout {
