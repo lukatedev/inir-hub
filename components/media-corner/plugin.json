@@ -2,17 +2,11 @@
     "id": "media-corner",
     "kind": "component",
     "name": "Media Corner",
-    "summary": "Browse anime, films and series, and watch them from sources you add",
+    "summary": "A home cinema: films, series, anime, manga, books and channels",
     "icon": "movie",
-    "version": "1.4.0",
-    "choices": {
-        "title": "Style",
-        "run": "scripts/choices.sh"
-    },
+    "version": "2.0.0",
     "parts": {
         "panel": "Panel.qml"
     },
-    "families": [
-        "iris"
-    ]
+    "families": []
 }

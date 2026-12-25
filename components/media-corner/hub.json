@@ -1,17 +1,18 @@
 {
     "$schema": "../../schema/hub.schema.json",
-    "version": "1.4.0",
-    "summary": "Browse anime, films and series, and watch them from sources you add",
+    "version": "2.0.0",
+    "summary": "A home cinema: films, series, anime, manga, books and channels",
     "authors": [
         "lukatedev"
     ],
     "license": "MIT",
     "tags": [
-        "anime",
         "movies",
         "series",
-        "anilist",
-        "catalog"
+        "anime",
+        "manga",
+        "books",
+        "tv"
     ],
     "permissions": [
         "network",
@@ -23,24 +24,37 @@
         "graphql.anilist.co",
         "s4.anilist.co",
         "v3-cinemeta.strem.io",
-        "images.metahub.space",
-        "www.imdb.com",
-        "www.youtube.com",
         "cinemeta-catalogs.strem.io",
+        "images.metahub.space",
         "live.metahub.space",
+        "episodes.metahub.space",
         "m.media-amazon.com",
+        "www.imdb.com",
         "kitsu.app",
-        "api.opensubtitles.com",
-        "vip-api.opensubtitles.com"
+        "api.mangadex.org",
+        "uploads.mangadex.org",
+        "mangadex.network",
+        "gutendex.com",
+        "www.gutenberg.org",
+        "www.youtube.com",
+        "i.ytimg.com",
+        "www.googleapis.com",
+        "api.twitch.tv",
+        "www.twitch.tv",
+        "static-cdn.jtvnw.net",
+        "kick.com",
+        "api.opensubtitles.com"
     ],
-    "minInir": "3.1.1",
+    "minInir": "3.2.1",
     "provides": "modules/media-corner",
     "preview": "preview.webp",
     "changes": {
         "1.0.1": [
             "Refresh the Hub preview and require iNiR 3.1.1"
         ],
-        "1.1.0": ["Add user-managed sources and optional subtitles"],
+        "1.1.0": [
+            "Add user-managed sources and optional subtitles"
+        ],
         "1.2.0": [
             "Choose Normal or Prism presentation in Community Hub"
         ],
@@ -60,6 +74,15 @@
             "Three styles based on iRiS Settings, Classic, Folio and Prism, chosen at the top, in Sources or in Community Hub",
             "Classic and Folio share Settings' home: the trending card with its strip, Every day tiles, Yours and the Library rows",
             "A new icon, in the app launcher and in the Corner"
+        ],
+        "2.0.0": [
+            "A new Media Corner: one design of its own, made for the mouse and for a TV with the arrow keys",
+            "Trailers on the cards and the front page, posters that open into their page, and an opening you can turn off",
+            "New places: New and Top 10, Calendar, Surprise me and My corner, with your list and the hours you watch",
+            "Manga from MangaDex and books from Project Gutenberg, with their own readers",
+            "A player in the window with subtitles, speed and next episode; YouTube, Twitch and Kick channels",
+            "Profiles for each person, with one for children. Your sources, list and progress come along"
         ]
-    }
+    },
+    "description": "Browse films, series, anime, manga, books and live channels in a window, or over the whole screen of a TV with the arrow keys. Trailers on the cards, a Top 10, a calendar of episodes, a page that picks for you and a corner with your list and your hours. It plays from sources you add; manga from MangaDex and books from Project Gutenberg read without any."
 }
