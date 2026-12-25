@@ -1,0 +1,16 @@
+singleton Skin 1.0 Skin.qml
+singleton Nav 1.0 Nav.qml
+Art 1.0 Art.qml
+Beam 1.0 Beam.qml
+Btn 1.0 Btn.qml
+Choice 1.0 Choice.qml
+Field 1.0 Field.qml
+Icon 1.0 Icon.qml
+IconBtn 1.0 IconBtn.qml
+Mark 1.0 Mark.qml
+Pressable 1.0 Pressable.qml
+Say 1.0 Say.qml
+Scroll 1.0 Scroll.qml
+Strip 1.0 Strip.qml
+Switch 1.0 Switch.qml
+Txt 1.0 Txt.qml

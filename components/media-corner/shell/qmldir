@@ -1,0 +1,18 @@
+singleton Genres 1.0 Genres.qml
+BookCover 1.0 BookCover.qml
+Card 1.0 Card.qml
+Facts 1.0 Facts.qml
+Glow 1.0 Glow.qml
+Hero 1.0 Hero.qml
+Intro 1.0 Intro.qml
+ListBtn 1.0 ListBtn.qml
+Moods 1.0 Moods.qml
+Numeral 1.0 Numeral.qml
+Peek 1.0 Peek.qml
+Rail 1.0 Rail.qml
+Shelf 1.0 Shelf.qml
+Shell 1.0 Shell.qml
+TitleArt 1.0 TitleArt.qml
+TopTen 1.0 TopTen.qml
+Trailer 1.0 Trailer.qml
+WatchSheet 1.0 WatchSheet.qml
