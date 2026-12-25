@@ -1,0 +1,15 @@
+singleton StudioSkin 1.0 StudioSkin.qml
+LiquidGlass 1.0 LiquidGlass.qml
+PosterArt 1.0 PosterArt.qml
+ProfileAvatar 1.0 ProfileAvatar.qml
+StBadge 1.0 StBadge.qml
+StButton 1.0 StButton.qml
+StField 1.0 StField.qml
+StIcon 1.0 StIcon.qml
+StPill 1.0 StPill.qml
+StScrollBar 1.0 StScrollBar.qml
+StSheet 1.0 StSheet.qml
+StSkeleton 1.0 StSkeleton.qml
+StSwitch 1.0 StSwitch.qml
+StText 1.0 StText.qml
+ThemeTransitionVeil 1.0 ThemeTransitionVeil.qml

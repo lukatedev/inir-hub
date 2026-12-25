@@ -1,7 +1,8 @@
 {
     "$schema": "../../schema/hub.schema.json",
-    "version": "1.4.0",
-    "summary": "Browse anime, films and series, and watch them from sources you add",
+    "version": "2.0.0",
+    "summary": "Cinema streaming, live channels, manga and books with profiles and player",
+    "description": "Complete 2.0 rewrite of Media Corner as a standalone Apple TV+, VisionOS Liquid Glass and Netflix-inspired media platform for every iNiR family. Includes multi-profile accounts with photos and on-device recommendations, 8 curated themes plus custom theme builder and user presets, 3D card & book/manga opening animations, built-in QtMultimedia video player with OpenSubtitles and mpv/VLC handoff, manga/webtoon and EPUB/book readers, live YouTube/Twitch/Kick feeds, and user-managed Stremio/OPDS/Suwayomi/CLI sources.",
     "authors": [
         "lukatedev"
     ],
@@ -10,8 +11,9 @@
         "anime",
         "movies",
         "series",
-        "anilist",
-        "catalog"
+        "manga",
+        "books",
+        "player"
     ],
     "permissions": [
         "network",
@@ -19,28 +21,36 @@
         "files"
     ],
     "hosts": [
-        "anilist.co",
         "graphql.anilist.co",
+        "anilist.co",
         "s4.anilist.co",
         "v3-cinemeta.strem.io",
         "images.metahub.space",
-        "www.imdb.com",
-        "www.youtube.com",
-        "cinemeta-catalogs.strem.io",
         "live.metahub.space",
-        "m.media-amazon.com",
         "kitsu.app",
-        "api.opensubtitles.com",
-        "vip-api.opensubtitles.com"
+        "api.mangadex.org",
+        "uploads.mangadex.org",
+        "gutendex.com",
+        "www.gutenberg.org",
+        "www.youtube.com",
+        "www.googleapis.com",
+        "i.ytimg.com",
+        "api.twitch.tv",
+        "www.twitch.tv",
+        "static-cdn.jtvnw.net",
+        "kick.com",
+        "api.opensubtitles.com"
     ],
     "minInir": "3.1.1",
     "provides": "modules/media-corner",
-    "preview": "preview.webp",
+    "preview": "preview.png",
     "changes": {
         "1.0.1": [
             "Refresh the Hub preview and require iNiR 3.1.1"
         ],
-        "1.1.0": ["Add user-managed sources and optional subtitles"],
+        "1.1.0": [
+            "Add user-managed sources and optional subtitles"
+        ],
         "1.2.0": [
             "Choose Normal or Prism presentation in Community Hub"
         ],
@@ -60,6 +70,14 @@
             "Three styles based on iRiS Settings, Classic, Folio and Prism, chosen at the top, in Sources or in Community Hub",
             "Classic and Folio share Settings' home: the trending card with its strip, Every day tiles, Yours and the Library rows",
             "A new icon, in the app launcher and in the Corner"
+        ],
+        "2.0.0": [
+            "Complete 2.0 rewrite for Material, iRiS and Waffle with VisionOS Liquid Glass, Apple TV+ and Netflix layouts",
+            "Multi-profile accounts with photos, taste onboarding, personalized recommendations and a dedicated Continue hub",
+            "8 themes, custom theme builder, Liquid Glass & blur controls, user presets, keyboard nav and UI sound effects",
+            "Floating 3D card showcase (+45% flip) and physical 3D book (R→L) & manga (L→R) opening animations",
+            "Built-in QtMultimedia video player with OpenSubtitles, skip intro, sleep timer and mpv/VLC/Celluloid/Haruna handoff",
+            "Manga/Webtoon & EPUB/Book readers plus user-managed Stremio, OPDS, Suwayomi, local folders, CLIs and live feeds"
         ]
     }
 }
