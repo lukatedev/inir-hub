@@ -210,8 +210,8 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: PrSkin.small
-        spacing: PrSkin.small
+        anchors.margins: 0
+        spacing: 0
         FoldersPane {
             Layout.fillHeight: true
             Layout.fillWidth: root.narrow
@@ -226,6 +226,7 @@ Item {
             onTrashRequested: trashSheet.open = true
             onFolderSettingsRequested: folderSheet.open = true
         }
+        Rectangle { visible: !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: PrSkin.edge }
         PresetsPane {
             id: list
             Layout.fillHeight: true
@@ -241,7 +242,12 @@ Item {
             onSaveRequested: root.openSave()
             onImportRequested: { importSheet.folders = store.folders; importSheet.folder = store.selectedFolder; importSheet.open = true; }
             onFoldersRequested: root.page = "folders"
+            onRenameRequested: file => { root.current = file; root.question("renamePreset", ""); }
+            onDuplicateRequested: file => { const p = store.presetAt(file); if (p) { root.followName = Translation.tr("%1 (copy)").arg(p.name); store.duplicatePreset(file); } }
+            onExportRequested: file => { root.current = file; root.question("exportPreset", ""); }
+            onDeleteRequested: file => { root.current = file; root.question("deletePreset", ""); }
         }
+        Rectangle { visible: !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: PrSkin.edge }
         DetailPane {
             id: detail
             Layout.fillHeight: true

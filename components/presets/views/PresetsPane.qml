@@ -24,8 +24,12 @@ Rectangle {
     signal saveRequested()
     signal importRequested()
     signal foldersRequested()
-    color: PrSkin.side
-    radius: PrSkin.cardRadius
+    signal renameRequested(string file)
+    signal duplicateRequested(string file)
+    signal exportRequested(string file)
+    signal deleteRequested(string file)
+    color: PrSkin.page
+    radius: 0
 
     function focusSearch(): void { search.focusField(); search.selectAll(); }
     function clearSearch(): void { search.text = ""; }
@@ -89,8 +93,9 @@ Rectangle {
                 readonly property bool on: root.current === row.modelData.file
                 width: ListView.view.width
                 height: content.implicitHeight + PrSkin.gap * 2
-                radius: PrSkin.radius
-                color: row.on ? PrSkin.rowOn : area.containsMouse ? PrSkin.hover : "transparent"
+                radius: PrSkin.smallRadius
+                color: row.on ? PrSkin.listOn : area.containsMouse ? PrSkin.hover : "transparent"
+                Behavior on color { ColorAnimation { duration: PrSkin.feedbackMs; easing.type: Easing.OutCubic } }
                 ColumnLayout {
                     id: content
                     anchors.left: parent.left
@@ -102,7 +107,7 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: PrSkin.small
-                        PrText { Layout.fillWidth: true; text: row.modelData.name; color: row.on ? PrSkin.rowOnInk : PrSkin.text }
+                        PrText { Layout.fillWidth: true; text: row.modelData.name; color: row.on ? PrSkin.listOnInk : PrSkin.text; role: row.on ? "label" : "body" }
                         Chip { visible: row.modelData.family !== ""; text: Files.familyLabel(row.modelData.family) }
                     }
                     Flow {
@@ -120,7 +125,24 @@ Rectangle {
                             + (row.modelData.folder !== "" && root.store.selectedFolder === "" ? "  ·  " + row.modelData.folder : "")
                     }
                 }
-                MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: root.picked(row.modelData.file) }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.LeftButton) { root.picked(row.modelData.file); return; }
+                        const f = row.modelData.file;
+                        rowMenu.model = [
+                            { text: Translation.tr("Rename"), iconName: "edit", action: () => root.renameRequested(f) },
+                            { text: Translation.tr("Duplicate"), iconName: "content_copy", action: () => root.duplicateRequested(f) },
+                            { text: Translation.tr("Export look"), iconName: "download", action: () => root.exportRequested(f) },
+                            { divider: true },
+                            { text: Translation.tr("Move to trash"), iconName: "delete", danger: true, action: () => root.deleteRequested(f) }
+                        ];
+                        rowMenu.open(row, Qt.point(mouse.x, mouse.y));
+                    }
+                }
             }
             ColumnLayout {
                 anchors.centerIn: parent
@@ -148,4 +170,5 @@ Rectangle {
             }
         }
     }
+    PrMenu { id: rowMenu }
 }

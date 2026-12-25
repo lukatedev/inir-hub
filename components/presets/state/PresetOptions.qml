@@ -14,6 +14,7 @@ Singleton {
     property alias root: adapter.root
     property alias lastFolder: adapter.lastFolder
     property alias applyWallpaper: adapter.applyWallpaper
+    property alias theme: adapter.theme
     // Where the presets live: the chosen absolute folder, or ~/.local/share/inir-presets.
     readonly property string defaultRoot: Quickshell.env("HOME") + "/.local/share/inir-presets"
     readonly property string rootDir: Store.validRoot(adapter.root) ? adapter.root : root.defaultRoot
@@ -35,6 +36,7 @@ Singleton {
             property string root: ""
             property string lastFolder: ""
             property bool applyWallpaper: true
+            property string theme: "apple-dark"
         }
     }
 }

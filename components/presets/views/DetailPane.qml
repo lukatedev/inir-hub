@@ -31,8 +31,8 @@ Rectangle {
     signal deleteRequested()
     signal wallpaperToggled(bool enabled)
     signal backRequested()
-    color: PrSkin.side
-    radius: PrSkin.cardRadius
+    color: PrSkin.page
+    radius: 0
 
     function groupLabel(id: string): string {
         const group = Logic.GROUPS.find(g => g.id === id);
@@ -79,29 +79,44 @@ Rectangle {
                 role: "meta"; color: PrSkin.muted; wrapMode: Text.Wrap
                 text: root.preset ? (root.preset.family !== "" ? Files.familyLabel(root.preset.family) + "  ·  " : "") + Translation.tr("%1 settings").arg(root.preset.settings) + "  ·  " + root.when(root.preset.made) : ""
             }
-            PrText { Layout.fillWidth: true; Layout.topMargin: PrSkin.small; text: Translation.tr("Groups to apply"); role: "label" }
-            Flow {
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 2
-                Repeater {
-                    model: root.preset ? root.preset.groups : []
+                implicitHeight: groupsCardCol.implicitHeight + PrSkin.pad * 2
+                radius: PrSkin.radius
+                color: PrSkin.sheet
+                border.width: 1
+                border.color: PrSkin.edge
+
+                ColumnLayout {
+                    id: groupsCardCol
+                    anchors.fill: parent
+                    anchors.margins: PrSkin.pad
+                    spacing: PrSkin.small
+                    PrText { Layout.fillWidth: true; text: Translation.tr("Groups to apply"); role: "label" }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Repeater {
+                            model: root.preset ? root.preset.groups : []
+                            GroupCheck {
+                                id: groupCheck
+                                required property string modelData
+                                width: Math.min(implicitWidth, parent.width)
+                                implicitWidth: PrSkin.body * 11
+                                label: root.groupLabel(groupCheck.modelData)
+                                checked: root.chosen.indexOf(groupCheck.modelData) >= 0
+                                onToggled: on => root.chosen = on ? root.chosen.concat([groupCheck.modelData]) : root.chosen.filter(g => g !== groupCheck.modelData)
+                            }
+                        }
+                    }
                     GroupCheck {
-                        id: groupCheck
-                        required property string modelData
-                        width: Math.min(implicitWidth, parent.width)
-                        implicitWidth: PrSkin.body * 11
-                        label: root.groupLabel(groupCheck.modelData)
-                        checked: root.chosen.indexOf(groupCheck.modelData) >= 0
-                        onToggled: on => root.chosen = on ? root.chosen.concat([groupCheck.modelData]) : root.chosen.filter(g => g !== groupCheck.modelData)
+                        visible: root.preset !== null && root.preset.hasWallpaper && root.wallpaperChosen
+                        Layout.fillWidth: true
+                        label: Translation.tr("Also apply the wallpaper")
+                        checked: root.withWallpaper
+                        onToggled: value => root.wallpaperToggled(value)
                     }
                 }
-            }
-            GroupCheck {
-                visible: root.preset !== null && root.preset.hasWallpaper && root.wallpaperChosen
-                Layout.fillWidth: true
-                label: Translation.tr("Also apply the wallpaper")
-                checked: root.withWallpaper
-                onToggled: value => root.wallpaperToggled(value)
             }
             PrText {
                 visible: root.store.busy
