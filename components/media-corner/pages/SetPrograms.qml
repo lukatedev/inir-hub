@@ -45,7 +45,7 @@ Column {
                 label: modelData.label
                 enabled: here
                 opacity: here ? 1 : 0.6
-                detail: here ? (modelData.category === "anime" ? Translation.tr("For anime. You choose in a terminal and it plays here.") : Translation.tr("For films and series. Opens in its own window.")) : Translation.tr("Not installed on this computer")
+                detail: here ? (modelData.category === "anime" ? Translation.tr("For anime. Searches and plays here.") : Translation.tr("For films and series. Opens in its own window.")) : Translation.tr("Not installed on this computer")
                 on: here && SourceStore.isCliEnabled(modelData.id)
                 onActivated: SourceStore.toggleCli(modelData.id)
             }

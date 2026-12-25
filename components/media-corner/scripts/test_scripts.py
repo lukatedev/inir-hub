@@ -10,8 +10,8 @@ from unittest import mock
 import zipfile
 
 import catalog_index
+import ask_cli
 import cli_bridge
-import play_here_mpv
 import covers
 import reader_helper
 import save_secrets
@@ -148,32 +148,23 @@ class TestCliBridge(unittest.TestCase):
             cli_bridge.launch_optional_cli("mov-cli", "Sita Sings the Blues", "mpv")
         self.assertEqual(popen.call_args.args[0], ["/bin/foot", "-e", "/bin/mov-cli", "--player", "mpv", "--", "Sita Sings the Blues"])
 
-    def test_ani_cli_plays_in_media_corner_unless_the_person_chose_another_player(self):
-        with mock.patch.object(cli_bridge.shutil, "which", lambda name: "/bin/" + name if name in ("ani-cli", "foot") else None), \
-                mock.patch.object(cli_bridge.subprocess, "Popen") as popen:
-            for player, extra in (("builtin", ["env", "ANI_CLI_PLAYER=" + cli_bridge.PLAY_HERE]), ("haruna", [])):
-                cli_bridge.launch_optional_cli("ani-cli", "Frieren", player)
-                self.assertEqual(popen.call_args.args[0], ["/bin/foot", "-e"] + extra + ["/bin/ani-cli", "Frieren"])
 
+class TestAskCli(unittest.TestCase):
+    MENU = ["1 [ESPAÑOL] Frieren: Beyond Journey's End [AnimeAV1]", "2 [ESPAÑOL] Frieren Season 2", "3 Buscar de nuevo", "4 Salir"]
 
-class TestPlayHere(unittest.TestCase):
-    ARGS = ["--referrer=https://example.com/", "--http-header-fields=Origin: https://example.com", "--demuxer-lavf-format=hls",
-            "--audio-file=https://example.com/a.m3u8", "--sub-file=https://example.com/s.vtt",
-            "--force-media-title=Frieren Episode 12", "https://example.com/v.m3u8?x=1"]
+    def test_the_same_title_is_chosen_without_asking(self):
+        self.assertEqual(ask_cli.answer_menu("Selecciona anime: ", self.MENU, "Frieren: Beyond Journey’s End", ""), (self.MENU[0], []))
 
-    def test_reads_what_ani_cli_passes(self):
-        self.assertEqual(play_here_mpv.read_request(self.ARGS), {
-            "url": "https://example.com/v.m3u8?x=1", "episode": "12", "hls": True, "referer": "https://example.com/",
-            "origin": "https://example.com", "audio": "https://example.com/a.m3u8", "sub": "https://example.com/s.vtt",
-            "title": "Frieren Episode 12"})
+    def test_anything_else_is_for_the_person_to_say(self):
+        self.assertEqual(ask_cli.answer_menu("Select anime: ", self.MENU, "Frieren", ""), ("", self.MENU[:2]))
+        self.assertEqual(ask_cli.answer_menu("Select anime: ", self.MENU, "Frieren", self.MENU[1]), (self.MENU[1], []))
 
-    def test_mpv_plays_it_when_media_corner_does_not(self):
-        with mock.patch.object(play_here_mpv, "hand_over", return_value=False), \
-                mock.patch.object(play_here_mpv.shutil, "which", return_value="/bin/mpv"), \
-                mock.patch.object(play_here_mpv.sys, "argv", ["x"] + self.ARGS), \
-                mock.patch.object(play_here_mpv.os, "execv") as execv:
-            play_here_mpv.main()
-        execv.assert_called_once_with("/bin/mpv", ["/bin/mpv"] + self.ARGS)
+    def test_reads_what_each_program_passes_to_its_player(self):
+        want = {"url": "https://example.com/v.m3u8?x=1", "referer": "https://example.com/", "origin": "https://example.com", "audio": "", "sub": "", "hls": True}
+        self.assertEqual(ask_cli.read_stream(["--referrer=https://example.com/", "--http-header-fields=Origin: https://example.com",
+                                              "--demuxer-lavf-format=hls", "--force-media-title=A Episode 1", want["url"]]), want)
+        self.assertEqual(ask_cli.read_stream([want["url"], "--referrer=https://example.com/", "--http-header-fields=Origin:", "https://example.com"]),
+                         dict(want, hls=False))
 
 
 if __name__ == "__main__":

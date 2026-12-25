@@ -51,11 +51,9 @@ Singleton {
     property int _waiting: 0
     property bool _mpvClosing: false // told to end, and still there
     property bool _mpvQueued: false
-    property var _cliItem: null     // what a program of the community was opened for
 
     readonly property bool active: root.phase === "playing" && root.currentItem !== null
     readonly property var nextEpisodeObj: {
-        if (root.currentStream?.cli) return null // the next one is chosen in the program's own window
         if (!root.currentItem || !root.currentEpisode || !Array.isArray(root.currentItem.episodesList)) return null
         const list = root.currentItem.episodesList
         for (let i = 0; i < list.length - 1; i++) {
@@ -136,7 +134,12 @@ Singleton {
 
     function playNextEpisode(): void {
         if (!root.currentItem || !root.nextEpisodeObj) return
-        root.beginWatch(root.currentItem, root.nextEpisodeObj)
+        const next = root.nextEpisodeObj
+        const from = root.currentStream
+        if (!from?.cli) { root.beginWatch(root.currentItem, next); return }
+        root._leaveCurrent()
+        root.currentEpisode = next
+        Programs.ask(from.cli, from.pick, root.activeBackend)
     }
 
     function _queryAddons(addons: var, subAddons: var, kitsuId: string, ticket: int): void {
@@ -268,41 +271,6 @@ Singleton {
         return SubParser.activeCue(root.subtitleCues, seconds, root.subtitleDelay)
     }
 
-    function launchOptionalCli(cliId: string, query: string): void {
-        if (!SourceStore.isCliEnabled(cliId)) {
-            root.errorMessage = Translation.tr("Turn this program on first, in Settings under Programs")
-            return
-        }
-        root._cliItem = root.currentItem
-        cliLauncher.command = ["python3", Corner.scriptPath("cli_bridge.py"), "launch", cliId, String(query || ""), Corner.defaultPlayer]
-        cliLauncher.running = true
-        Corner.watchSheetOpen = false
-    }
-
-    // An episode chosen in ani-cli. False sends it back to the real mpv.
-    function playFromCli(request: string): bool {
-        if (!Corner.open || !root._cliItem) return false
-        let asked
-        try { asked = JSON.parse(request) } catch (e) { return false }
-        if (!asked || !Streams.mediaUrl(asked.url, false) || (asked.audio && !Streams.mediaUrl(asked.audio, false))) return false
-        const mpv = Boolean(SourceStore.detectedTools["mpv"])
-        if (asked.audio && !mpv) return false
-        const item = root._cliItem
-        const number = Number(asked.episode || 0)
-        root._ticket++
-        root._leaveCurrent()
-        root.currentItem = item
-        root.currentEpisode = number > 0 ? ((item.episodesList ?? []).find(e => Number(e.episode) === number) ?? { episode: number }) : null
-        root.selectedSubtitle = asked.sub && Streams.mediaUrl(asked.sub, false) ? { url: asked.sub, name: Translation.tr("Subtitles") } : null
-        root.activeSubLabel = ""
-        const stream = { name: String(asked.title || item.title), url: asked.url, source: "ani-cli", host: Streams.hostOf(asked.url), cli: true,
-            referer: asked.referer || "", origin: asked.origin || "", audio: asked.audio || "", hls: Boolean(asked.hls) }
-        root.foundStreams = [stream]
-        // The window's own player takes one address and no headers.
-        root.playStream(stream, asked.audio || Corner.defaultPlayer === "mpv" ? "mpv" : "builtin", true)
-        return true
-    }
-
     function _launchMpv(stream: var, startAt: real): void {
         const args = ["mpv", "--ytdl=no", "--keep-open=no", "--terminal", "--no-really-quiet", "--no-input-terminal",
             "--term-status-msg=@@POS ${=time-pos} ${=duration} ${vo-configured}"]
@@ -331,6 +299,7 @@ Singleton {
         if (!bin) return
         const args = [bin]
         if (playerId === "vlc") {
+            if (stream.referer && Streams.mediaUrl(stream.referer, false)) args.push("--http-referrer=" + stream.referer)
             if (startAt > 0) args.push("--start-time=" + Math.floor(startAt))
             if (root.selectedSubtitle && Streams.mediaUrl(root.selectedSubtitle.url, false)) args.push("--sub-file=" + root.selectedSubtitle.url)
         }
@@ -430,13 +399,6 @@ Singleton {
                     root.phase = "choosing"
                 }
             }
-        }
-    }
-
-    Process {
-        id: cliLauncher
-        stderr: StdioCollector {
-            onStreamFinished: { if (text.trim().length > 0) root.errorMessage = text.trim().slice(0, 180) }
         }
     }
 

@@ -87,7 +87,7 @@ FocusScope {
                     width: parent.width
                     busy: true
                     title: PlayerState.phase === "resolving" ? Translation.tr("Opening the stream") : Translation.tr("Asking your sources")
-                    detail: SourceStore.stremioStreamAddons.map(a => a.alias || a.name).join(", ")
+                    detail: Programs.asking || SourceStore.stremioStreamAddons.map(a => a.alias || a.name).join(", ")
                 }
                 Say {
                     visible: !root.busy && PlayerState.errorMessage.length > 0
@@ -96,7 +96,7 @@ FocusScope {
                     detail: PlayerState.errorMessage
                     action: Translation.tr("Try again")
                     onChosen: retry.restart()
-                    Timer { id: retry; interval: 0; onTriggered: PlayerState.beginWatch(PlayerState.currentItem, PlayerState.currentEpisode) }
+                    Timer { id: retry; interval: 0; onTriggered: Programs.failed ? Programs.ask(Programs.failed, "", root.backend) : PlayerState.beginWatch(PlayerState.currentItem, PlayerState.currentEpisode) }
                 }
                 Say {
                     visible: !root.busy && root.streams.length === 0 && !PlayerState.errorMessage && root.item.kind !== "video"
@@ -113,6 +113,7 @@ FocusScope {
                     visible: root.streams.length > 0
                     width: parent.width
                     spacing: Skin.px(4)
+                    Txt { visible: Boolean(root.streams[0]?.pick) && !root.streams[0].url; role: "heading"; size: 17; text: Translation.tr("Which one is it?"); bottomPadding: Skin.px(6) }
                     Repeater {
                         model: root.streams.slice(0, 40)
                         Pressable {
@@ -122,7 +123,7 @@ FocusScope {
                             height: Skin.px(62)
                             label: modelData.name
                             onActivated: go.restart()
-                            Timer { id: go; interval: 0; onTriggered: PlayerState.playStream(row.modelData, root.backend, true) }
+                            Timer { id: go; interval: 0; onTriggered: row.modelData.url ? PlayerState.playStream(row.modelData, root.backend, true) : Programs.ask(row.modelData.cli, row.modelData.pick, root.backend) }
                             Rectangle { anchors.fill: parent; radius: row.radius; color: row.lit ? Skin.screen : Skin.seat }
                             Icon { id: sign; anchors { left: parent.left; leftMargin: Skin.px(16); verticalCenter: parent.verticalCenter } text: "play_arrow"; fill: 1; color: row.lit ? Skin.room : Skin.screen }
                             Column {
@@ -187,7 +188,14 @@ FocusScope {
                         }
                         Repeater {
                             model: root.clis
-                            Btn { required property var modelData; icon: "terminal"; label: modelData.label; onActivated: PlayerState.launchOptionalCli(modelData.id, root.item.title) }
+                            Btn {
+                                id: program
+                                required property var modelData
+                                readonly property bool here: modelData.category === "anime"
+                                icon: here ? "search" : "terminal"; label: modelData.label
+                                onActivated: start.restart()
+                                Timer { id: start; interval: 0; onTriggered: program.here ? Programs.ask(program.modelData.id, "", root.backend) : Programs.openTerminal(program.modelData.id) }
+                            }
                         }
                     }
                 }

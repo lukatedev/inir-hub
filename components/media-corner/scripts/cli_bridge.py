@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Optional CLI tool detection, safe stream URL resolution (yt-dlp/streamlink), and opt-in CLI launcher."""
 import json
-import os
 import re
 import shutil
 import signal
@@ -21,7 +20,6 @@ TOOLS = [
     "haruna",
 ]
 
-PLAY_HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "play_here_mpv.py")
 SAFE_HTTPS_RE = re.compile(r"^https://[^\s\"'<>`]+$", re.IGNORECASE)
 
 
@@ -123,8 +121,7 @@ def resolve_preview(trailer_id: str, title_query: str) -> dict:
 
 
 def launch_optional_cli(cli_id: str, query: str, player: str) -> dict:
-    allowed_clis = {"ani-cli", "ani-cli-mx", "mov-cli"}
-    if cli_id not in allowed_clis:
+    if cli_id != "mov-cli":
         return {"error": "Unsupported CLI provider"}
     binary = shutil.which(cli_id)
     if not binary:
@@ -135,17 +132,9 @@ def launch_optional_cli(cli_id: str, query: str, player: str) -> dict:
         return {"error": "Title query is empty"}
 
     chosen_player = "vlc" if player == "vlc" and shutil.which("vlc") else "mpv"
-    if cli_id in ("ani-cli", "ani-cli-mx"):
-        cmd = [binary]
-        if chosen_player == "vlc":
-            cmd.append("--vlc")
-        elif player in ("builtin", "mpv") and " " not in PLAY_HERE:  # ani-cli splits the player's name on spaces
-            cmd = ["env", "ANI_CLI_PLAYER=" + PLAY_HERE, binary]
-        cmd.append(clean_query)
-    else:
-        cmd = [binary, "--player", chosen_player, "--", clean_query]
+    cmd = [binary, "--player", chosen_player, "--", clean_query]
 
-    # Launch detached in a terminal if available, since community CLIs are interactive pickers
+    # Launch detached in a terminal if available, since it is an interactive picker
     term = None
     for candidate in ("foot", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "gnome-terminal", "xterm"):
         path = shutil.which(candidate)

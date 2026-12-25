@@ -6,5 +6,6 @@ singleton SourceStore 1.0 SourceStore.qml
 singleton CatalogService 1.0 CatalogService.qml
 singleton PreviewState 1.0 PreviewState.qml
 singleton PlayerState 1.0 PlayerState.qml
+singleton Programs 1.0 Programs.qml
 singleton ReaderState 1.0 ReaderState.qml
 singleton Covers 1.0 Covers.qml
