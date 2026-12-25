@@ -3,48 +3,38 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.modules.iris.style
-import "corner"
-import "pages"
+import Quickshell.Wayland
+import "shell"
 import "state"
+import "ui"
 
-// The Media Corner, worn with iRiS: anime from AniList and films and series from Cinemeta, over the desktop or in a
-// window of its own (the window key at the foot of its places). Nothing is built while it is closed.
+// Media Corner: a home cinema in a window of its own, or over the whole screen on a television. Nothing is built, asked
+// or run while it is closed.
 Scope {
     id: root
 
-    readonly property bool windowed: CornerState.options.windowed
-    // Built when it opens; kept until its closing motion ends.
-    property bool resident: CornerState.open
-    onResidentChanged: if (!root.resident) CornerState.dropCallers()
-    Timer {
-        id: grace
-        interval: IrisStyle.settleDuration + 120
-        onTriggered: root.resident = CornerState.open
-    }
-    Connections {
-        target: CornerState
-        function onOpenChanged(): void {
-            if (CornerState.open) { grace.stop(); root.resident = true }
-            else grace.restart()
+    LazyLoader {
+        active: Corner.open && Corner.ready
+        FloatingWindow {
+            id: win
+            // The compositor's own handle of this window: it is the one that can cover the whole screen everywhere.
+            readonly property var handle: ToplevelManager.toplevels.values.find(t => t.title === win.title) ?? null
+            function fit(): void { if (win.handle && win.handle.fullscreen !== Corner.tv) win.handle.fullscreen = Corner.tv }
+            onHandleChanged: win.fit()
+            title: "Media Corner"
+            implicitWidth: 1320
+            implicitHeight: 830
+            minimumSize: Qt.size(960, 600)
+            color: Skin.room
+            Connections { target: Corner; function onTvChanged(): void { win.fit() } }
+            onVisibleChanged: if (!visible) Corner.open = false
+            Shell { anchors.fill: parent; focus: true; onCloseAsked: leave.restart() }
         }
     }
+    // The window goes on the next turn, never inside the click that asked for it.
+    Timer { id: leave; interval: 0; onTriggered: Corner.open = false }
 
-    LazyLoader {
-        active: root.resident && !root.windowed
-        CornerOverlay { open: CornerState.open; body: MediaView {} }
-    }
-    LazyLoader {
-        active: root.resident && root.windowed
-        CornerWindow {
-            title: "iNiR Media Corner"
-            open: CornerState.open
-            onCloseRequested: CornerState.open = false
-            body: MediaView { windowed: true }
-        }
-    }
-
-    /// The Media Corner: find any anime, film or series, and where it streams.
+    /// Media Corner: films, series, anime, manga, books and channels, in a window or on the TV.
     ///
     /// ```kdl
     /// Mod+Shift+M { spawn "inir" "media-corner" "toggle"; }
@@ -52,27 +42,31 @@ Scope {
     IpcHandler {
         target: "media-corner"
         /// Open or close it
-        function toggle(): void { CornerState.open = !CornerState.open }
+        function toggle(): void { Corner.open = !Corner.open }
         /// Open it
-        function open(): void { CornerState.open = true }
+        function open(): void { Corner.open = true }
         /// Close it
-        function close(): void { CornerState.open = false }
-        /// Open it searching anime, films and series
-        function search(text: string): void {
-            CornerState.search(text)
-            CornerState.open = true
+        function close(): void { Corner.open = false }
+        /// Open it over the whole screen, for a TV and the arrow keys
+        function tv(): void { Corner.openOnTv() }
+        /// Open it searching for a title
+        function search(text: string): void { Corner.open = true; Corner.search(text) }
+        /// Open it on a place: home, movies, series, anime, read, live, new, week, surprise, mine, settings
+        function go(place: string): void {
+            const places = ["home", "movies", "series", "anime", "read", "live", "new", "week", "surprise", "mine", "settings"]
+            if (places.indexOf(place) < 0) return
+            Corner.open = true
+            Corner.go(place)
         }
-        /// Open it on a place: home, anime:popular|airing|trending|top|season|genres, movie:movies|series|top|years|genres, anime:<AniList id> or title:<movie|series>:<IMDb id>
-        function go(place: string): void { CornerState.go(place); CornerState.open = true }
-        /// Pause what the Corner plays in mpv (only while the Corner is open: closing it stops mpv)
-        function pause(): void { CornerWatch.setPaused(true) }
-        /// Resume what the Corner plays in mpv
-        function resume(): void { CornerWatch.setPaused(false) }
-        /// Pause or resume what the Corner plays in mpv
-        function togglePause(): void { CornerWatch.control("pause") }
-        /// Stop what the Corner plays in mpv, keeping where it was
-        function stop(): void { CornerWatch.stop() }
-        /// Go to a point, in seconds, of what the Corner plays in mpv
-        function seek(seconds: real): void { CornerWatch.seek(seconds) }
+        /// Pause what is playing
+        function pause(): void { if (!PlayerState.paused) PlayerState.togglePause() }
+        /// Go on with what is paused
+        function resume(): void { if (PlayerState.paused) PlayerState.togglePause() }
+        /// Pause or go on
+        function togglePause(): void { PlayerState.togglePause() }
+        /// Stop what is playing, keeping where it was
+        function stop(): void { PlayerState.stopPlayback(true) }
+        /// Go to a point, in seconds, of what is playing
+        function seek(seconds: real): void { PlayerState.seekTo(seconds) }
     }
 }
