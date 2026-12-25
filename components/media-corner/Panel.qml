@@ -66,6 +66,8 @@ Scope {
         function togglePause(): void { PlayerState.togglePause() }
         /// Stop what is playing, keeping where it was
         function stop(): void { PlayerState.stopPlayback(true) }
+        /// Play what ani-cli found, as JSON. It is what its button uses; false when Media Corner cannot take it
+        function play(request: string): bool { return PlayerState.playFromCli(request) }
         /// Go to a point, in seconds, of what is playing
         function seek(seconds: real): void { PlayerState.seekTo(seconds) }
     }

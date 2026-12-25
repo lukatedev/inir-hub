@@ -48,7 +48,16 @@ trust, and checking the rights to what a source offers is up to you. Add them in
 - **RSS**, **OPDS**, **Suwayomi** and **JSON catalogue**: podcasts, libraries and servers of your own.
 
 **Settings › Programs** can also turn on ani-cli and mov-cli. Media Corner neither brings nor installs them: they show
-up only if you installed them yourself, they start turned off, and using them is your responsibility.
+up only if you installed them yourself, they start turned off, and using them is your responsibility. Both search in a terminal, with their own menus.
+
+**ani-cli** hands the episode you choose to Media Corner, which plays it in its own window, with its controls, and remembers where you were. That window's player cannot send the headers some addresses ask for, nor join a separate audio track: those open in mpv, by themselves, still linked to Media Corner. It needs Media Corner open and "This window" or mpv as the default player, and works with ani-cli-mx if it reads `ANI_CLI_PLAYER` as ani-cli does. If you close Media Corner first, mpv plays it on its own. The next episode is chosen in the terminal.
+
+**mov-cli** opens in mpv or VLC, not in Media Corner. It finds nothing until it has a plugin and a default scraper:
+
+- The `mov-cli-test` plugin only has free and Creative Commons films. Other plugins are your choice.
+- On Arch that plugin also needs `python-aiohttp` and `python-nodejs-wheel` (AUR). Without them it does not load.
+- "You must choose a scraper" means none is set. In `~/.config/mov-cli/config.toml`, under `[mov-cli.scrapers]`, write `default = "test"`.
+- To see an error whole, run it yourself: `mov-cli -- "Sita Sings the Blues"`.
 
 ## Options
 
@@ -88,6 +97,7 @@ up only if you installed them yourself, they start turned off, and using them is
 | `inir media-corner go <place>` | `home`, `movies`, `series`, `anime`, `read`, `live`, `new`, `week`, `surprise`, `mine`, `settings` |
 | `inir media-corner pause` · `resume` · `togglePause` · `stop` | Controls what is playing |
 | `inir media-corner seek <seconds>` | Jumps to a point |
+| `inir media-corner play <json>` | Plays what ani-cli found. Its button uses it, you do not need to |
 
 ## Files
 

@@ -82,17 +82,23 @@ FocusScope {
         audioOutput: AudioOutput { volume: PlayerState.muted ? 0 : PlayerState.volume }
         onSourceChanged: { root._resumed = false; root.error = "" }
         onPositionChanged: if (root._resumed) PlayerState.position = media.position / 1000
-        onDurationChanged: {
-            if (media.duration <= 0) return
-            PlayerState.duration = media.duration / 1000
-            if (root._resumed) return
+        onDurationChanged: if (media.duration > 0) PlayerState.duration = media.duration / 1000
+        onMediaStatusChanged: {
+            if (media.mediaStatus === MediaPlayer.EndOfMedia) end.restart()
+            // Not when the duration arrives: a stream cannot seek yet, and drops the jump without a word.
+            if (root._resumed || (media.mediaStatus !== MediaPlayer.LoadedMedia && media.mediaStatus !== MediaPlayer.BufferedMedia)) return
             root._resumed = true
             if (PlayerState.position > 5) media.position = PlayerState.position * 1000
         }
-        onMediaStatusChanged: if (media.mediaStatus === MediaPlayer.EndOfMedia) end.restart()
         onErrorOccurred: (code, text) => { if (code !== MediaPlayer.NoError) root.error = text }
     }
     Timer { id: end; interval: 0; onTriggered: root.finish() }
+    // Many of ani-cli's addresses only answer with headers this player cannot send: mpv takes those without being asked.
+    Timer {
+        interval: root.error ? 0 : 20000
+        running: Boolean(PlayerState.currentStream?.cli) && Boolean(SourceStore.detectedTools["mpv"]) && (root.error !== "" || root.waiting)
+        onTriggered: PlayerState.handoffToExternal("mpv")
+    }
     Connections {
         target: PlayerState
         function onSeekRequested(seconds: real): void { media.position = seconds * 1000 }

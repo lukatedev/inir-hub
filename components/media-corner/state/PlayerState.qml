@@ -49,9 +49,13 @@ Singleton {
     property int _mpvAttempts: 0
     property int _ticket: 0
     property int _waiting: 0
+    property bool _mpvClosing: false // told to end, and still there
+    property bool _mpvQueued: false
+    property var _cliItem: null     // what a program of the community was opened for
 
     readonly property bool active: root.phase === "playing" && root.currentItem !== null
     readonly property var nextEpisodeObj: {
+        if (root.currentStream?.cli) return null // the next one is chosen in the program's own window
         if (!root.currentItem || !root.currentEpisode || !Array.isArray(root.currentItem.episodesList)) return null
         const list = root.currentItem.episodesList
         for (let i = 0; i < list.length - 1; i++) {
@@ -72,6 +76,7 @@ Singleton {
     function beginWatch(item: var, episode: var): void {
         if (!item) return
         root._ticket++
+        root._leaveCurrent()
         root.currentItem = item
         root.currentEpisode = episode || null
         root.foundStreams = []
@@ -119,6 +124,14 @@ Singleton {
         } else {
             root._queryAddons(addons, subAddons, "", ticket)
         }
+    }
+
+    // Saves where the last one was before the names change, so the new one never starts at the old one's minute.
+    function _leaveCurrent(): void {
+        root.stopPlayback(false)
+        root.position = 0
+        root.duration = 0
+        root.currentStream = null
     }
 
     function playNextEpisode(): void {
@@ -260,10 +273,34 @@ Singleton {
             root.errorMessage = Translation.tr("Turn this program on first, in Settings under Programs")
             return
         }
-        const player = Corner.defaultPlayer === "vlc" ? "vlc" : "mpv"
-        cliLauncher.command = ["python3", Corner.scriptPath("cli_bridge.py"), "launch", cliId, String(query || ""), player]
+        root._cliItem = root.currentItem
+        cliLauncher.command = ["python3", Corner.scriptPath("cli_bridge.py"), "launch", cliId, String(query || ""), Corner.defaultPlayer]
         cliLauncher.running = true
         Corner.watchSheetOpen = false
+    }
+
+    // An episode chosen in ani-cli. False sends it back to the real mpv.
+    function playFromCli(request: string): bool {
+        if (!Corner.open || !root._cliItem) return false
+        let asked
+        try { asked = JSON.parse(request) } catch (e) { return false }
+        if (!asked || !Streams.mediaUrl(asked.url, false) || (asked.audio && !Streams.mediaUrl(asked.audio, false))) return false
+        const mpv = Boolean(SourceStore.detectedTools["mpv"])
+        if (asked.audio && !mpv) return false
+        const item = root._cliItem
+        const number = Number(asked.episode || 0)
+        root._ticket++
+        root._leaveCurrent()
+        root.currentItem = item
+        root.currentEpisode = number > 0 ? ((item.episodesList ?? []).find(e => Number(e.episode) === number) ?? { episode: number }) : null
+        root.selectedSubtitle = asked.sub && Streams.mediaUrl(asked.sub, false) ? { url: asked.sub, name: Translation.tr("Subtitles") } : null
+        root.activeSubLabel = ""
+        const stream = { name: String(asked.title || item.title), url: asked.url, source: "ani-cli", host: Streams.hostOf(asked.url), cli: true,
+            referer: asked.referer || "", origin: asked.origin || "", audio: asked.audio || "", hls: Boolean(asked.hls) }
+        root.foundStreams = [stream]
+        // The window's own player takes one address and no headers.
+        root.playStream(stream, asked.audio || Corner.defaultPlayer === "mpv" ? "mpv" : "builtin", true)
+        return true
     }
 
     function _launchMpv(stream: var, startAt: real): void {
@@ -273,6 +310,9 @@ Singleton {
         if (root.controlSocketPath.length > 0) args.push("--input-ipc-server=" + root.controlSocketPath)
         if (root.selectedSubtitle && Streams.mediaUrl(root.selectedSubtitle.url, false)) args.push("--sub-file=" + root.selectedSubtitle.url)
         if (stream.referer && Streams.mediaUrl(stream.referer, false)) args.push("--referrer=" + stream.referer)
+        if (stream.origin && Streams.mediaUrl(stream.origin, false)) args.push("--http-header-fields=Origin: " + stream.origin)
+        if (stream.audio) args.push("--audio-file=" + stream.audio)
+        if (stream.hls) args.push("--demuxer-lavf-format=hls")
         if (startAt > 0) args.push("--start=" + Math.floor(startAt))
         args.push("--", stream.url)
         root.mpvLinked = false
@@ -281,7 +321,8 @@ Singleton {
         root.phase = "playing"
         Corner.watchSheetOpen = false
         mpvProc.command = args
-        mpvProc.running = true
+        if (root._mpvClosing) root._mpvQueued = true
+        else mpvProc.running = true
     }
 
     function _launchExternalPlayer(playerId: string, stream: var, startAt: real): void {
@@ -310,7 +351,8 @@ Singleton {
         root.builtinOpen = false
         mpvSocketLoader.active = false
         root.mpvLinked = false
-        if (mpvProc.running) mpvProc.running = false
+        root._mpvQueued = false
+        if (mpvProc.running && !root._mpvClosing) { root._mpvClosing = true; mpvProc.running = false }
         if (resetPhase) { root.phase = "idle"; root.resolvedUrl = "" }
     }
 
@@ -403,12 +445,18 @@ Singleton {
         stdout: SplitParser {
             onRead: line => {
                 const st = Streams.statusFrom(line)
-                if (!st) return
+                if (!st || root._mpvClosing) return
                 root.position = st.position
                 root.duration = st.duration
             }
         }
         onExited: code => {
+            // Closed from here: its minute is already saved, and what plays now is something else.
+            if (root._mpvClosing) {
+                root._mpvClosing = false
+                if (root._mpvQueued) mpvAgain.restart()
+                return
+            }
             root.saveProgressNow()
             mpvSocketLoader.active = false
             root.mpvLinked = false
@@ -416,6 +464,8 @@ Singleton {
             if (code !== 0 && code !== 4) root.errorMessage = Translation.tr("mpv exited with an error. Try another stream or player.")
         }
     }
+
+    Timer { id: mpvAgain; interval: 0; onTriggered: if (root._mpvQueued) { root._mpvQueued = false; mpvProc.running = true } }
 
     Loader {
         id: mpvSocketLoader
@@ -453,7 +503,7 @@ Singleton {
     Timer {
         interval: 300
         repeat: true
-        running: Corner.open && root.activeBackend === "mpv" && mpvProc.running && !root.mpvLinked && root._mpvAttempts < 35
+        running: Corner.open && root.activeBackend === "mpv" && mpvProc.running && !root._mpvClosing && !root.mpvLinked && root._mpvAttempts < 35
         onTriggered: { root._mpvAttempts++; mpvSocketLoader.active = false; mpvSocketLoader.active = true }
     }
 

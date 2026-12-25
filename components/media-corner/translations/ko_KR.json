@@ -244,7 +244,7 @@
   "Not installed": "설치 안 됨",
   "Programs of the community": "커뮤니티 프로그램",
   "Media Corner neither brings nor installs them. If you installed one yourself you can turn it on here, and its button appears next to your sources. What you do with it is your responsibility.": "Media Corner는 이 프로그램들을 포함하거나 설치하지 않습니다. 직접 설치했다면 여기서 켤 수 있고, 소스 옆에 버튼이 나타납니다. 사용에 대한 책임은 본인에게 있습니다.",
-  "For anime. Opens in its own window.": "애니메이션용. 별도 창에서 열립니다.",
+  "For anime. You choose in a terminal and it plays here.": "애니메이션용. 터미널에서 고르면 여기에서 재생됩니다.",
   "For films and series. Opens in its own window.": "영화와 시리즈용. 별도 창에서 열립니다.",
   "Not installed on this computer": "이 컴퓨터에 설치되어 있지 않아요",
   "%1 min left": "%1분 남음",
