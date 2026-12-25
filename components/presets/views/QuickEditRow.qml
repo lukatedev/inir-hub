@@ -76,14 +76,15 @@ Item {
                 colour: colourControl, font: fontControl, text: textControl })[root.row.kind] ?? listControl
         }
         // Both always take their place, so the controls of every row line up.
-        PrButton { opacity: root.changed ? 1 : 0; enabled: root.changed; symbol: "undo"; quiet: true; hint: Translation.tr("Revert"); onClicked: root.revertRequested() }
-        PrButton { opacity: root.row.held && !root.removed ? 1 : 0; enabled: root.row.held && !root.removed; symbol: "delete"; quiet: true; danger: true; hint: Translation.tr("Remove"); onClicked: root.removeRequested() }
+        PrButton { opacity: root.changed ? 1 : 0; enabled: root.changed; symbol: "undo"; quiet: true; hint: Translation.tr("Revert"); name: hint + ", " + root.row.label; onClicked: root.revertRequested() }
+        PrButton { opacity: root.row.held && !root.removed ? 1 : 0; enabled: root.row.held && !root.removed; symbol: "delete"; quiet: true; danger: true; hint: Translation.tr("Remove"); name: hint + ", " + root.row.label; onClicked: root.removeRequested() }
     }
 
     Component { id: switchControl; PrSwitch { label: root.row.label; checked: root.value === true; onToggled: on => root.take(on, String(on)) } }
     Component {
         id: rangeControl
         PrSlider {
+            label: root.row.label
             implicitWidth: PrSkin.body * 16
             value: Number(root.value); from: root.row.min; to: root.row.max; stepSize: root.row.step; unit: root.row.unit
             onMoved: v => root.take(v, String(v))
@@ -92,23 +93,25 @@ Item {
     Component {
         id: numberControl
         PrStepper {
+            label: root.row.label
             text: root.raw; unit: root.row.unit; stepSize: root.row.step ?? 1
             from: root.row.min ?? -Infinity; to: root.row.max ?? Infinity
             onEdited: t => root.take(t, t)
         }
     }
-    Component { id: segmentedControl; PrSegmented { options: root.row.options.map(o => ({ value: o.value, label: Translation.tr(o.label) })); current: root.value; onPicked: v => root.take(v, String(v)) } }
+    Component { id: segmentedControl; PrSegmented { label: root.row.label; options: root.row.options.map(o => ({ value: o.value, label: Translation.tr(o.label) })); current: root.value; onPicked: v => root.take(v, String(v)) } }
     Component {
         id: selectControl
         PrSelect {
+            title: root.row.label
             options: root.row.options.map(o => ({ value: o.value, label: Translation.tr(o.label) }))
             current: root.value; fallback: String(root.value)
             onPicked: v => root.take(v, String(v))
         }
     }
-    Component { id: colourControl; PrSwatch { text: root.raw; valid: !root.invalid; placeholder: root.row.emptyOk ? Translation.tr("None") : ""; onEdited: t => root.take(t, t) } }
-    Component { id: fontControl; PrFontField { text: root.raw; onEdited: t => root.take(t, t) } }
-    Component { id: textControl; PrField { implicitWidth: PrSkin.body * 14; text: root.raw; onTextChanged: if (text !== root.raw) root.take(text, text) } }
+    Component { id: colourControl; PrSwatch { label: root.row.label; text: root.raw; valid: !root.invalid; placeholder: root.row.emptyOk ? Translation.tr("None") : ""; onEdited: t => root.take(t, t) } }
+    Component { id: fontControl; PrFontField { label: root.row.label; text: root.raw; onEdited: t => root.take(t, t) } }
+    Component { id: textControl; PrField { label: root.row.label; implicitWidth: PrSkin.body * 14; text: root.raw; onTextChanged: if (text !== root.raw) root.take(text, text) } }
     Component {
         id: listControl
         PrText {

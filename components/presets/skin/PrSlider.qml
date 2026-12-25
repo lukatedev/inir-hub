@@ -10,6 +10,7 @@ RowLayout {
     property real to: 100
     property real stepSize: 1
     property string unit: ""
+    property string label: ""
     signal moved(real value)
     spacing: PrSkin.small
 
@@ -20,6 +21,8 @@ RowLayout {
 
     Slider {
         id: slider
+        Accessible.name: root.label
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         Layout.fillWidth: true
         Layout.preferredWidth: PrSkin.body * 10
         from: root.from
@@ -35,6 +38,8 @@ RowLayout {
             height: Math.round(PrSkin.small)
             radius: height / 2
             color: PrSkin.plate
+            border.width: 1
+            border.color: PrSkin.line
             Rectangle { width: slider.visualPosition * parent.width; height: parent.height; radius: parent.radius; color: PrSkin.accent }
         }
         handle: Rectangle {
@@ -46,6 +51,7 @@ RowLayout {
             color: PrSkin.accent
             border.width: 2
             border.color: PrSkin.sheet
+            PrRing { shown: slider.activeFocus; around: parent.radius }
         }
     }
     PrText {

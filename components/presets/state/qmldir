@@ -3,3 +3,5 @@ singleton PresetIndex 1.0 PresetIndex.qml
 PresetStore 1.0 PresetStore.qml
 LookHistory 1.0 LookHistory.qml
 TrashBin 1.0 TrashBin.qml
+Wardrobe 1.0 Wardrobe.qml
+DayNight 1.0 DayNight.qml

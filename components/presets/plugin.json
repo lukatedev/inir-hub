@@ -3,7 +3,7 @@
     "kind": "component",
     "name": "Presets",
     "summary": "Save desktop looks as presets and apply them again",
-    "version": "1.3.0",
+    "version": "2.0.0",
     "icon": "palette",
     "parts": {
         "panel": "Panel.qml"

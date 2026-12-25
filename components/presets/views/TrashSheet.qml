@@ -15,6 +15,8 @@ PrSheet {
     title: Translation.tr("Trash")
 
     onOpenChanged: if (root.open) { root.confirming = false; root.trash.refresh(); }
+    // Close, which had the keyboard, is gone while it asks.
+    onConfirmingChanged: if (root.confirming) keep.forceActiveFocus()
 
     function label(entry: var): string {
         if (entry.files.length === 1)
@@ -42,7 +44,7 @@ PrSheet {
                 Layout.fillWidth: true
                 spacing: 0
                 PrText { Layout.fillWidth: true; text: root.label(row.modelData) }
-                PrText { Layout.fillWidth: true; role: "meta"; color: PrSkin.muted; text: Translation.tr("Moved %1").arg(Qt.formatDateTime(new Date(row.modelData.ms), Locale.ShortFormat)) }
+                PrText { Layout.fillWidth: true; role: "meta"; color: PrSkin.muted; text: Translation.tr("Moved %1").arg(new Date(row.modelData.ms).toLocaleString(Qt.locale(), Locale.ShortFormat)) }
             }
             PrButton { label: Translation.tr("Restore"); symbol: "restore_from_trash"; enabled: !root.store.busy; onClicked: root.trash.restore(row.modelData.stamp) }
         }
@@ -60,16 +62,15 @@ PrSheet {
             PrButton { visible: root.trash.failed; Layout.alignment: Qt.AlignHCenter; label: Translation.tr("Try again"); symbol: "refresh"; onClicked: root.trash.refresh() }
         }
     }
-    RowLayout {
-        Layout.fillWidth: true
-        PrText { visible: root.confirming; Layout.fillWidth: true; wrapMode: Text.Wrap; color: PrSkin.danger; text: Translation.tr("Delete everything in the trash for good?") }
-        Item { visible: !root.confirming; Layout.fillWidth: true }
-        PrButton { visible: root.confirming; label: Translation.tr("Cancel"); onClicked: root.confirming = false }
+    footer: [
+        PrText { visible: root.confirming; Layout.fillWidth: true; wrapMode: Text.Wrap; color: PrSkin.danger; text: Translation.tr("Delete everything in the trash for good?") },
+        Item { visible: !root.confirming; Layout.fillWidth: true },
+        PrButton { id: keep; visible: root.confirming; label: Translation.tr("Cancel"); onClicked: root.confirming = false },
         PrButton {
             label: Translation.tr("Empty trash"); symbol: "delete_forever"; danger: true
             enabled: !root.store.busy && root.trash.entries.length > 0
             onClicked: { if (!root.confirming) { root.confirming = true; return; } root.confirming = false; root.trash.empty(); }
-        }
+        },
         PrButton { visible: !root.confirming; label: Translation.tr("Close"); primary: true; onClicked: root.closed() }
-    }
+    ]
 }

@@ -11,18 +11,19 @@ PrSheet {
     property string value: ""
     property string action: ""
     property bool danger: false
-    readonly property bool typing: input.focused
+    // What the text is, above its box.
+    property string label: ""
     signal accepted(string value)
 
-    onOpenChanged: if (root.open && root.field) { input.text = root.value; focusLater.restart() }
-    Timer { id: focusLater; interval: 0; onTriggered: { input.focusField(); input.selectAll() } }
+    firstField: root.field ? input : null
+    onOpenChanged: if (root.open && root.field) input.text = root.value
 
-    PrText { visible: root.message !== ""; Layout.fillWidth: true; text: root.message; wrapMode: Text.Wrap; color: PrSkin.muted }
-    PrField { id: input; visible: root.field; Layout.fillWidth: true; onAccepted: root.accepted(input.text) }
-    RowLayout {
-        Layout.fillWidth: true
-        Item { Layout.fillWidth: true }
-        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() }
-        PrButton { label: root.action; primary: !root.danger; danger: root.danger; onClicked: root.accepted(input.text) }
-    }
+    PrText { visible: root.message !== ""; Layout.fillWidth: true; text: root.message; wrapMode: Text.Wrap; elide: Text.ElideNone; color: PrSkin.muted }
+    PrText { visible: root.field; Layout.fillWidth: true; text: root.label; role: "label" }
+    PrField { id: input; visible: root.field; label: root.label; Layout.fillWidth: true; onAccepted: if (input.text.trim() !== "") root.accepted(input.text) }
+    footer: [
+        Item { Layout.fillWidth: true },
+        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() },
+        PrButton { label: root.action; primary: !root.danger; danger: root.danger; enabled: !root.field || input.text.trim() !== ""; onClicked: root.accepted(input.text) }
+    ]
 }

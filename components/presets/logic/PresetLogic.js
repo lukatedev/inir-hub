@@ -59,8 +59,20 @@ function copyGroup(target, source, group) {
     }
 }
 
+// What Presets adds to a look file for itself: the colours its card is drawn with, and whether it is pinned.
+const EXTRAS = ["presetSwatch", "presetPinned"];
+
+function carryExtras(target, source) {
+    EXTRAS.forEach(key => {
+        const value = ownValue(source, key);
+        if (value !== undefined)
+            target[key] = value;
+    });
+    return target;
+}
+
 function filterLook(look, groupIds) {
-    const result = { inirLook: look.inirLook, made: look.made, config: {}, presetGroups: groupIds.slice() };
+    const result = carryExtras({ inirLook: look.inirLook, made: look.made, config: {}, presetGroups: groupIds.slice() }, look);
     for (const group of GROUPS) {
         if (groupIds.includes(group.id))
             copyGroup(result, look, group);
@@ -111,7 +123,7 @@ function summarize(look) {
 function mergeUpdate(oldPreset, currentLook, groupIds) {
     const oldGroups = groupsPresent(oldPreset);
     const savedGroups = ownValue(oldPreset, "presetGroups");
-    const result = { inirLook: currentLook.inirLook, made: currentLook.made, config: {}, presetGroups: [] };
+    const result = carryExtras({ inirLook: currentLook.inirLook, made: currentLook.made, config: {}, presetGroups: [] }, oldPreset);
     for (const group of GROUPS) {
         const recapture = groupIds.includes(group.id);
         copyGroup(result, recapture ? currentLook : oldPreset, group);
@@ -169,6 +181,7 @@ function overlay(currentLook, preset, groupIds) {
     const result = JSON.parse(JSON.stringify(currentLook));
     delete result.presetName;
     delete result.presetKeep;
+    EXTRAS.forEach(key => delete result[key]);
     if (!isObject(result.config))
         result.config = {};
     const saved = ownValue(preset, "presetGroups");
@@ -329,6 +342,7 @@ function importLook(text, fallback) {
     if (groups.length === 0)
         return null;
     const out = filterLook(look, groups);
+    delete out.presetPinned;
     const named = [ownValue(look, "presetName"), ownValue(look, "name")].find(n => typeof n === "string" && n.trim() !== "");
     out.presetName = named !== undefined ? named.trim() : (String(fallback).trim() || "Preset");
     return out;
@@ -363,5 +377,107 @@ function parsePreset(text) {
     return null;
 }
 
+// What applying the preset would change on the desktop: { text, group, from, to } per setting, undefined for inir's
+// default. text is the dotted path under config, or "family" or "wallpaper". An empty list means it is on now.
+function changes(currentLook, preset, groupIds, withWallpaper) {
+    const target = overlay(currentLook, preset, groupIds);
+    const rows = [];
+    const family = familyOf(target);
+    if (family !== null && family !== familyOf(currentLook))
+        rows.push({ text: "family", group: "family", from: familyOf(currentLook) ?? undefined, to: family });
+    const now = wallpaperOf(currentLook);
+    const next = wallpaperOf(target);
+    if (withWallpaper && next !== "" && next !== now)
+        rows.push({ text: "wallpaper", group: "wallpaper", from: now || undefined, to: next });
+    const before = {};
+    flatten(currentLook).forEach(row => before[row.text] = row);
+    flatten(target).forEach(row => {
+        const old = ownValue(before, row.text);
+        delete before[row.text];
+        if (old === undefined || JSON.stringify(old.value) !== JSON.stringify(row.value))
+            rows.push({ text: row.text, group: row.group, from: old === undefined ? undefined : old.value, to: row.value });
+    });
+    Object.keys(before).forEach(text => rows.push({ text: text, group: before[text].group, from: before[text].value, to: undefined }));
+    return rows;
+}
+
+function countByGroup(rows) {
+    const counts = {};
+    rows.forEach(row => counts[row.group] = (counts[row.group] ?? 0) + 1);
+    return counts;
+}
+
+function wallpaperOf(look) {
+    return hasWallpaper(look) ? look.wallpaper.path : "";
+}
+
+// The six colours a card is drawn with, from a Material palette ({ m3primary: ... }); null unless all six are colours.
+const SWATCH = { back: "m3background", surface: "m3surfaceContainer", text: "m3onSurface", accent: "m3primary", second: "m3secondary", third: "m3tertiary" };
+
+function checkedSwatch(pick) {
+    const out = {};
+    const whole = Object.keys(SWATCH).every(key => {
+        const value = pick(key);
+        out[key] = String(value);
+        return value !== undefined && value !== null && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(out[key]);
+    });
+    return whole ? out : null;
+}
+function swatchFrom(palette) {
+    return palette ? checkedSwatch(key => palette[SWATCH[key]]) : null;
+}
+function savedSwatch(preset) {
+    const saved = ownValue(preset, "presetSwatch");
+    return isObject(saved) ? checkedSwatch(key => ownValue(saved, key)) : null;
+}
+
+const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+
+// Where the preset puts the bar and the dock, for its miniature: an edge, or "" for none.
+function edges(preset) {
+    const config = ownValue(preset, "config");
+    const read = (text, fallback) => readPath(config, text.split(".")) ?? fallback;
+    const family = familyOf(preset);
+    if (family === "iris") {
+        const bar = OPPOSITE[read("iris.bar.position", "top")] ? read("iris.bar.position", "top") : "top";
+        const dock = read("iris.dock.position", "auto");
+        return { bar: bar, dock: read("iris.dock.enable", true) ? (OPPOSITE[dock] ? dock : OPPOSITE[bar]) : "" };
+    }
+    if (family === "waffle")
+        return { bar: read("waffles.bar.bottom", true) ? "bottom" : "top", dock: "" };
+    if (family === "ii") {
+        const far = read("material.bar.bottom", false) === true;
+        const bar = read("material.bar.vertical", false) === true ? (far ? "right" : "left") : (far ? "bottom" : "top");
+        const dock = read("material.dock.position", "bottom");
+        return { bar: bar, dock: read("material.dock.enable", false) === true ? (OPPOSITE[dock] ? dock : "bottom") : "" };
+    }
+    return { bar: "top", dock: "" };
+}
+
+// A copy to give away: every setting that names a file under home is removed (applying it leaves that setting as the
+// other person has it), and so is a wallpaper kept there. left lists what was removed.
+function shareable(preset, home) {
+    const left = [];
+    let out = cloneValue(preset);
+    delete out.presetPinned;
+    const mine = value => home !== "" && JSON.stringify(value).indexOf(home) >= 0;
+    if (mine(wallpaperOf(out))) {
+        delete out.wallpaper;
+        left.push("wallpaper");
+    }
+    flatten(out).filter(row => mine(row.value)).forEach(row => {
+        out = removeValue(out, row.path);
+        left.push(row.text);
+    });
+    return { preset: out, left: left };
+}
+
+// The font families the preset asks for.
+function fontsOf(preset) {
+    const type = readPath(ownValue(preset, "config"), ["appearance", "typography"]);
+    return Object.keys(isObject(type) ? type : {}).filter(key => /Font$/.test(key) && typeof type[key] === "string" && type[key] !== "")
+        .map(key => type[key]).filter((name, index, all) => all.indexOf(name) === index);
+}
+
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, bringBack, applyEdits, groupOf, slug, uniqueName, parsePreset, importLook };
+    module.exports = { changes, countByGroup, wallpaperOf, swatchFrom, savedSwatch, edges, shareable, fontsOf, GROUPS, filterLook, groupsPresent, summarize, mergeUpdate, keptPaths, overlay, flatten, setValue, removeValue, bringBack, applyEdits, groupOf, slug, uniqueName, parsePreset, importLook };

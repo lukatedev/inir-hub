@@ -2,6 +2,9 @@ singleton PrSkin 1.0 PrSkin.qml
 PrText 1.0 PrText.qml
 PrGlyph 1.0 PrGlyph.qml
 PrScrollBar 1.0 PrScrollBar.qml
+PrRing 1.0 PrRing.qml
+PrPressable 1.0 PrPressable.qml
+PrScroll 1.0 PrScroll.qml
 PrButton 1.0 PrButton.qml
 PrField 1.0 PrField.qml
 PrMenu 1.0 PrMenu.qml

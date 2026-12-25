@@ -40,7 +40,7 @@ PrSheet {
     }
     readonly property int changedCount: Object.keys(root.edits).length
     readonly property bool valid: Object.keys(root.edits).every(key => root.edits[key].valid !== false)
-    readonly property bool typing: search.focused
+    firstField: search
     signal submitted(var edits)
 
     cardWidth: PrSkin.body * 50
@@ -54,7 +54,6 @@ PrSheet {
         root.moreOpen = false;
         search.text = "";
         root.built = root.preset ? root.translated(root.preset) : ({ curated: [], more: [], kept: [] });
-        search.focusField();
     }
     function translated(preset: var): var {
         const saved = Array.isArray(preset.presetGroups) ? preset.presetGroups : Logic.groupsPresent(preset);
@@ -81,6 +80,7 @@ PrSheet {
     }
     PrField {
         id: search
+        label: Translation.tr("Search settings")
         Layout.fillWidth: true
         icon: "search"
         placeholder: Translation.tr("Search settings")
@@ -193,16 +193,15 @@ PrSheet {
             text: root.query === "" ? Translation.tr("This preset has no settings.") : Translation.tr("No setting matches the search.")
         }
     }
-    RowLayout {
-        Layout.fillWidth: true
-        PrText { Layout.fillWidth: true; role: "meta"; color: PrSkin.muted; text: root.changedCount > 0 ? Translation.tr("%1 changed").arg(root.changedCount) : "" }
-        PrButton { visible: root.changedCount > 0; label: Translation.tr("Reset all"); quiet: true; onClicked: { root.edits = ({}); if (root.sectionFilter === "changed") root.sectionFilter = "all"; } }
-        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() }
+    footer: [
+        PrText { Layout.fillWidth: true; role: "meta"; color: PrSkin.muted; text: root.changedCount > 0 ? Translation.tr("%1 changed").arg(root.changedCount) : "" },
+        PrButton { visible: root.changedCount > 0; label: Translation.tr("Reset all"); quiet: true; onClicked: { root.edits = ({}); if (root.sectionFilter === "changed") root.sectionFilter = "all"; } },
+        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() },
         PrButton {
             label: Translation.tr("Save")
             primary: true
             enabled: root.changedCount > 0 && root.valid
             onClicked: root.submitted(root.edits)
         }
-    }
+    ]
 }

@@ -1,25 +1,29 @@
 import QtQuick
 import QtQuick.Controls
 
-// A one-line text box on a tonal plate; the accent ring shows it has the keyboard.
+// A one-line text box on a tonal plate; the accent ring shows it has the keyboard. label is what a screen reader calls
+// it: the same words as the PrText above it, where there is one.
 Rectangle {
     id: root
     property alias text: edit.text
+    property string label: ""
     property string placeholder: ""
     property string icon: ""
+    property bool invalid: false
     signal accepted()
-    // Up and Down pressed in the field: -1 or 1, for a list the field filters.
-    signal navigate(int by)
+    // Down pressed in the field: on to the list it filters.
+    signal leaveDown()
     readonly property bool focused: edit.activeFocus
-    function focusField(): void { edit.forceActiveFocus() }
+    function focusField(): void { edit.forceActiveFocus(Qt.TabFocusReason) }
     function selectAll(): void { edit.selectAll() }
 
     implicitHeight: PrSkin.control
     implicitWidth: PrSkin.body * 12
     radius: PrSkin.radius
     color: PrSkin.plate
-    border.width: focused ? 2 : 0
-    border.color: PrSkin.accent
+    border.width: focused ? 2 : 1
+    border.color: invalid ? PrSkin.danger : focused ? PrSkin.mark : PrSkin.line
+    opacity: enabled ? 1 : 0.4
 
     PrGlyph {
         id: lead
@@ -44,8 +48,7 @@ Rectangle {
         font.pixelSize: PrSkin.body
         verticalAlignment: TextInput.AlignVCenter
         onAccepted: root.accepted()
-        Keys.onUpPressed: root.navigate(-1)
-        Keys.onDownPressed: root.navigate(1)
-        Accessible.name: root.placeholder
+        Keys.onDownPressed: root.leaveDown()
+        Accessible.name: root.label || root.placeholder
     }
 }

@@ -39,7 +39,8 @@ QtObject {
             if (n < 0) { root.store.finish(false, reason || Translation.tr("That snapshot is gone.")); return; }
             root.store.run(["inir", "look", "restore", String(n)], (code, out) => {
                 if (code !== 0) { root.store.finish(false, Files.firstLine(out) || Translation.tr("Could not undo.")); return; }
-                root.store.canUndo = false;
+                PresetIndex.setImport("");
+                root.store.lookChanged();
                 root.store.finish(true, message);
                 root.refresh();
             });
@@ -55,7 +56,7 @@ QtObject {
         root.readList((list, reason) => {
             root.store.busy = false;
             const n = list === null ? -1 : History.beforeImport(list, root.store.lastApply);
-            if (n < 0) { root.store.canUndo = false; root.store.finish(false, reason || Translation.tr("The snapshot from before the last apply is gone.")); return; }
+            if (n < 0) { if (list !== null) PresetIndex.setImport(""); root.store.finish(false, reason || Translation.tr("The snapshot from before the last apply is gone.")); return; }
             root.restoreFile(list.find(e => e.n === n).file, Translation.tr("The look before the last apply is back."));
         });
     }

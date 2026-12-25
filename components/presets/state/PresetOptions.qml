@@ -14,6 +14,12 @@ Singleton {
     property alias root: adapter.root
     property alias lastFolder: adapter.lastFolder
     property alias applyWallpaper: adapter.applyWallpaper
+    // Day and night: off until the person turns it on. The presets are paths inside the presets folder, the times HH:MM.
+    property alias dayNight: adapter.dayNight
+    property alias dayPreset: adapter.dayPreset
+    property alias nightPreset: adapter.nightPreset
+    property alias dayStart: adapter.dayStart
+    property alias nightStart: adapter.nightStart
     // Where the presets live: the chosen absolute folder, or ~/.local/share/inir-presets.
     readonly property string defaultRoot: Quickshell.env("HOME") + "/.local/share/inir-presets"
     readonly property string rootDir: Store.validRoot(adapter.root) ? adapter.root : root.defaultRoot
@@ -35,6 +41,11 @@ Singleton {
             property string root: ""
             property string lastFolder: ""
             property bool applyWallpaper: true
+            property bool dayNight: false
+            property string dayPreset: ""
+            property string nightPreset: ""
+            property string dayStart: "07:00"
+            property string nightStart: "19:00"
         }
     }
 }

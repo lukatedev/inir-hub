@@ -11,7 +11,7 @@ StyledText {
     readonly property bool mono: role === "mono"
     shouldUseNumberFont: false
     defaultFont: heading ? Appearance.font.family.title : mono ? Appearance.font.family.monospace : Appearance.font.family.main
-    font.pixelSize: heading ? PrSkin.title : role === "meta" ? PrSkin.meta : tag ? PrSkin.meta - 1 : PrSkin.body
+    font.pixelSize: heading ? PrSkin.title : role === "meta" ? PrSkin.meta : tag ? PrSkin.meta : PrSkin.body
     font.weight: heading ? Font.DemiBold : tag ? Font.Bold : Font.Normal
     color: tag ? PrSkin.muted : PrSkin.text
     elide: Text.ElideRight

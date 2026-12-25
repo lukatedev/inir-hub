@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import "../skin"
+import "../state"
 
 // All presets, each folder, and the way to the folder on disk.
 Rectangle {
@@ -14,6 +15,7 @@ Rectangle {
     signal renameFolder(string name)
     signal deleteFolder(string name)
     signal historyRequested()
+    signal dayNightRequested()
     signal trashRequested()
     signal folderSettingsRequested()
     color: PrSkin.side
@@ -28,12 +30,12 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            PrText { Layout.fillWidth: true; Layout.leftMargin: PrSkin.small; text: Translation.tr("Folders"); role: "label" }
+            PrText { Layout.fillWidth: true; Layout.leftMargin: PrSkin.small; text: Translation.tr("Folders"); role: "title"; Accessible.role: Accessible.Heading }
             PrButton { symbol: "create_new_folder"; quiet: true; hint: Translation.tr("New folder"); enabled: !root.store.busy; onClicked: root.newFolder() }
         }
         PaneRow {
             Layout.fillWidth: true
-            label: Translation.tr("All presets"); symbol: "palette"; badge: String(root.store.presets.length)
+            label: Translation.tr("All presets"); symbol: "palette"; note: String(root.store.presets.length)
             selected: root.store.selectedFolder === ""
             onClicked: root.picked("")
         }
@@ -47,13 +49,14 @@ Rectangle {
                 id: row
                 required property string modelData
                 width: ListView.view.width
-                label: row.modelData; symbol: "folder"; badge: String(root.countOf(row.modelData))
+                label: row.modelData; symbol: "folder"; note: String(root.countOf(row.modelData))
                 selected: root.store.selectedFolder === row.modelData
                 onClicked: root.picked(row.modelData)
-                onMenu: at => { menu.model = [
+                options: Translation.tr("Rename or delete %1").arg(row.modelData)
+                onMenu: anchor => { folderMenu.model = [
                     { text: Translation.tr("Rename"), iconName: "edit", action: () => root.renameFolder(row.modelData) },
-                    { text: Translation.tr("Move to trash"), iconName: "delete", action: () => root.deleteFolder(row.modelData) }
-                ]; menu.open(row, at); }
+                    { text: Translation.tr("Move to trash"), iconName: "delete", danger: true, action: () => root.deleteFolder(row.modelData) }
+                ]; folderMenu.open(anchor, Qt.point(0, anchor.height)); }
             }
             ScrollBar.vertical: PrScrollBar {}
             PrText {
@@ -64,10 +67,17 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: PrSkin.edge }
+        PaneRow {
+            Layout.fillWidth: true
+            label: Translation.tr("Day and night"); symbol: "routine"
+            note: PresetOptions.dayNight ? Translation.tr("On") : Translation.tr("Off")
+            onClicked: root.dayNightRequested()
+        }
         PaneRow { Layout.fillWidth: true; label: Translation.tr("Undo history"); symbol: "history"; onClicked: root.historyRequested() }
         PaneRow { Layout.fillWidth: true; label: Translation.tr("Trash"); symbol: "delete"; onClicked: root.trashRequested() }
         PaneRow { Layout.fillWidth: true; label: Translation.tr("Presets folder"); symbol: "folder_managed"; onClicked: root.folderSettingsRequested() }
         PaneRow { Layout.fillWidth: true; label: Translation.tr("Open presets folder"); symbol: "open_in_new"; onClicked: Quickshell.execDetached(["xdg-open", root.store.rootDir]) }
     }
-    PrMenu { id: menu }
+    // Not "menu": inside a row that name is the row's own signal.
+    PrMenu { id: folderMenu }
 }

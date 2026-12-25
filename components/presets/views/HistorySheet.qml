@@ -21,7 +21,7 @@ PrSheet {
 
     function when(made: string): string {
         const ms = Files.madeMs(made);
-        return isNaN(ms) ? Translation.tr("Unknown date") : Qt.formatDateTime(new Date(ms), Locale.ShortFormat);
+        return isNaN(ms) ? Translation.tr("Unknown date") : new Date(ms).toLocaleString(Qt.locale(), Locale.ShortFormat);
     }
     function why(text: string): string {
         const r = History.reason(text);
@@ -104,10 +104,9 @@ PrSheet {
             }
         }
     }
-    RowLayout {
-        Layout.fillWidth: true
-        PrText { Layout.fillWidth: true; visible: root.store.busy; text: Translation.tr("Working on it…"); role: "meta"; color: PrSkin.muted }
-        Item { Layout.fillWidth: true; visible: !root.store.busy }
+    footer: [
+        PrText { Layout.fillWidth: true; visible: root.store.busy; text: Translation.tr("Working on it…"); role: "meta"; color: PrSkin.muted },
+        Item { Layout.fillWidth: true; visible: !root.store.busy },
         PrButton { label: Translation.tr("Close"); primary: true; onClicked: root.closed() }
-    }
+    ]
 }

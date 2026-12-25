@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
     property string text: ""
+    property string label: ""
     signal edited(string text)
     spacing: PrSkin.small / 2
     property var families: []
@@ -20,6 +21,7 @@ ColumnLayout {
 
     PrField {
         id: field
+        label: root.label
         Layout.preferredWidth: PrSkin.body * 14
         placeholder: "Sans"
         onFocusedChanged: if (field.focused && root.families.length === 0) root.families = Qt.fontFamilies()

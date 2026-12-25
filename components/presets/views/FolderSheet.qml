@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import qs.modules.common.widgets
+import qs.modules.common.functions
 import qs.services
 import "../skin"
 import "../state"
@@ -13,7 +15,7 @@ PrSheet {
     required property var store
     property string error: ""
     property bool checking: false
-    readonly property bool typing: path.focused
+    firstField: path
 
     cardWidth: PrSkin.body * 34
     title: Translation.tr("Presets folder")
@@ -46,19 +48,30 @@ PrSheet {
         color: PrSkin.muted
         text: Translation.tr("Presets are files in this folder. Choosing another one does not move them.")
     }
-    PrField {
-        id: path
-        Layout.fillWidth: true
-        icon: "folder"
-        placeholder: PresetOptions.defaultRoot
-        onAccepted: if (!root.checking) root.check()
-    }
-    PrText { visible: root.error !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: PrSkin.danger; text: root.error }
+    PrText { Layout.fillWidth: true; text: Translation.tr("Folder"); role: "label" }
     RowLayout {
         Layout.fillWidth: true
-        PrButton { label: Translation.tr("Use the default"); enabled: !root.checking; onClicked: path.text = PresetOptions.defaultRoot }
-        Item { Layout.fillWidth: true }
-        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() }
-        PrButton { label: Translation.tr("Save"); primary: true; enabled: !root.checking && path.text.trim() !== ""; onClicked: root.check() }
+        spacing: PrSkin.small
+        PrField {
+            id: path
+            Layout.fillWidth: true
+            label: Translation.tr("Folder")
+            invalid: root.error !== ""
+            onAccepted: if (!root.checking) root.check()
+        }
+        PrButton { label: Translation.tr("Choose"); symbol: "folder_open"; onClicked: { picker.currentFolder = FileUtils.fileUrl(PresetOptions.rootDir); picker.open(); } }
     }
+    FilePickerDialog {
+        id: picker
+        selectFolder: true
+        title: Translation.tr("Presets folder")
+        onAccepted: path.text = FileUtils.trimFileProtocol(String(picker.selectedFolder))
+    }
+    PrText { visible: root.error !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: PrSkin.danger; text: root.error }
+    footer: [
+        PrButton { label: Translation.tr("Use the default"); enabled: !root.checking; onClicked: path.text = PresetOptions.defaultRoot },
+        Item { Layout.fillWidth: true },
+        PrButton { label: Translation.tr("Cancel"); onClicked: root.closed() },
+        PrButton { label: Translation.tr("Save"); primary: true; enabled: !root.checking && path.text.trim() !== ""; onClicked: root.check() }
+    ]
 }

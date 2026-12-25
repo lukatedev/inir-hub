@@ -66,9 +66,29 @@ function byName(a, b) {
     return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
 }
 
+// The gallery's order: pinned presets first, then by name.
+function byPinned(a, b) {
+    return a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : byName(a, b);
+}
+
+// Where a path inside the presets folder is after from was renamed or moved to to (a preset, or a folder holding it).
+function followRel(rel, from, to) {
+    if (rel === from)
+        return to;
+    return rel.indexOf(from + "/") === 0 ? to + rel.slice(from.length) : rel;
+}
+
+// The path of a file:// address, or "" for any other.
+function pathOfUrl(url) {
+    const text = String(url);
+    if (text.indexOf("file:///") !== 0)
+        return "";
+    try { return decodeURIComponent(text.slice(7)); } catch (e) { return ""; }
+}
+
 // The family name in a look file as people know it.
 function familyLabel(family) {
-    const known = { ii: "Material", material: "Material", iris: "iRiS", waffle: "Waffle", waffles: "Waffle" };
+    const known = { ii: "Material", material: "Material", iris: "iRiS", waffle: "Waffle", waffles: "Waffle", nihil: "NiHiL" };
     return Object.prototype.hasOwnProperty.call(known, family) ? known[family] : family;
 }
 
@@ -132,6 +152,10 @@ function nextName(names, last) {
     return names[(at + 1) % names.length];
 }
 
+function previousName(names, last) {
+    return nextName(names.slice().reverse(), last);
+}
+
 // A name of names picked with r (0 <= r < 1), never last again when there is another; "" when names is empty.
 function randomName(names, last, r) {
     var key = String(last).toLowerCase();
@@ -190,4 +214,4 @@ function firstLine(text) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, familyLabel, madeMs, takenNames, moveOutcome, listState, scopeOf, nextName, randomName, expandPath, isTrashStamp, parseTrash, firstLine };
+    module.exports = { EXT, TRASH, WORK, cleanFolder, validRoot, baseName, stem, folderOf, relOf, fileFor, trashDest, parseListing, byName, byPinned, followRel, pathOfUrl, previousName, familyLabel, madeMs, takenNames, moveOutcome, listState, scopeOf, nextName, randomName, expandPath, isTrashStamp, parseTrash, firstLine };

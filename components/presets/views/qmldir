@@ -6,11 +6,14 @@ PresetsPane 1.0 PresetsPane.qml
 DetailPane 1.0 DetailPane.qml
 AskSheet 1.0 AskSheet.qml
 SaveSheet 1.0 SaveSheet.qml
-PreviewSheet 1.0 PreviewSheet.qml
 QuickEditRow 1.0 QuickEditRow.qml
 QuickEditSheet 1.0 QuickEditSheet.qml
 PresetsBody 1.0 PresetsBody.qml
 HistorySheet 1.0 HistorySheet.qml
-ImportSheet 1.0 ImportSheet.qml
+LookArt 1.0 LookArt.qml
+LookCard 1.0 LookCard.qml
+ChangeGroup 1.0 ChangeGroup.qml
+ExportSheet 1.0 ExportSheet.qml
+DayNightSheet 1.0 DayNightSheet.qml
 FolderSheet 1.0 FolderSheet.qml
 TrashSheet 1.0 TrashSheet.qml

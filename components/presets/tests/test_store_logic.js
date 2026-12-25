@@ -128,6 +128,22 @@ const tests = {
     "firstLine skips blank lines"() {
         assert.equal(L.firstLine("\n  \nboom\nmore"), "boom");
         assert.equal(L.firstLine(""), "");
+    },
+    "pinned presets come first and the previous one wraps"() {
+        const list = [{ name: "b", pinned: false }, { name: "a", pinned: false }, { name: "z", pinned: true }].sort(L.byPinned);
+        assert.deepEqual(list.map(p => p.name), ["z", "a", "b"]);
+        assert.equal(L.previousName(["a", "b", "c"], "a"), "c");
+        assert.equal(L.previousName(["a", "b", "c"], "c"), "b");
+    },
+    "followRel follows a preset and its folder"() {
+        assert.equal(L.followRel("a/x.look.json", "a", "b"), "b/x.look.json");
+        assert.equal(L.followRel("a/x.look.json", "a/x.look.json", "y.look.json"), "y.look.json");
+        assert.equal(L.followRel("ab/x.look.json", "a", "b"), "ab/x.look.json");
+    },
+    "pathOfUrl reads file addresses only"() {
+        assert.equal(L.pathOfUrl("file:///a/b%20c.json"), "/a/b c.json");
+        assert.equal(L.pathOfUrl("https://a/b"), "");
+        assert.equal(L.pathOfUrl("file:///%zz"), "");
     }
 };
 

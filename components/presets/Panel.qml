@@ -10,34 +10,51 @@ import "views"
 Scope {
     id: root
     property bool opened: false
-    // What IPC asked for: "apply" with pendingApply as the name, "next" or "random".
-    property string pendingKind: ""
-    property string pendingApply: ""
+    // The window or something asked for over IPC or by Day and night needs the presets. They go only once the window is
+    // destroyed, so nothing in it loses them while it closes.
+    property bool needed: false
+    property bool windowAlive: false
+    onOpenedChanged: if (root.opened) root.needed = true; else release.restart()
 
     function ask(kind: string, name: string): void {
-        root.pendingApply = name;
-        root.pendingKind = kind;
-        root.opened = true;
+        root.needed = true;
+        core.item.request(kind, name);
     }
 
-    // Cleared on the next turn: clearing inside the change that delivered the name loops the binding.
-    Timer { id: clearRequest; interval: 0; onTriggered: { root.pendingKind = ""; root.pendingApply = ""; } }
+    LazyLoader {
+        id: core
+        active: root.needed
+        component: Wardrobe {
+            quiet: !root.opened
+            onIdle: release.restart()
+        }
+    }
+    Timer {
+        id: release
+        interval: 0
+        onTriggered: if (!root.opened && !root.windowAlive && core.item && !core.item.store.busy && core.item.queue.length === 0) root.needed = false
+    }
 
     LazyLoader {
-        active: root.opened
+        active: PresetOptions.dayNight
+        component: DayNight { onWanted: rel => root.ask("file", rel) }
+    }
+
+    LazyLoader {
+        active: root.opened && core.item !== null
         component: FloatingWindow {
             title: Translation.tr("Presets")
             visible: true
             color: PrSkin.page
-            implicitWidth: Math.round(PrSkin.body * 72)
-            implicitHeight: Math.round(PrSkin.body * 42)
+            implicitWidth: Math.round(PrSkin.body * 84)
+            implicitHeight: Math.round(PrSkin.body * 50)
             minimumSize: Qt.size(Math.round(PrSkin.body * 24), Math.round(PrSkin.body * 24))
             onClosed: root.opened = false
+            Component.onCompleted: root.windowAlive = true
+            Component.onDestruction: { root.windowAlive = false; release.restart(); }
             PresetsBody {
                 anchors.fill: parent
-                requestedKind: root.pendingKind
-                requestedName: root.pendingApply
-                onRequestHandled: clearRequest.restart()
+                wardrobe: core.item
                 onCloseRequested: root.opened = false
             }
         }
@@ -56,13 +73,17 @@ Scope {
         function open(): void { root.opened = true }
         /// Close the window
         function close(): void { root.opened = false }
-        /// Open the window and apply the preset with this name
+        /// Apply the preset with this name, without opening the window
         function apply(name: string): void { root.ask("apply", name) }
-        /// Open the window and apply the preset after the last one applied, by name, in the folder chosen in the window (every folder when it shows All presets)
+        /// Apply the preset after the last one applied, by name, in the folder chosen in the window (every folder when it shows All presets)
         function next(): void { root.ask("next", "") }
-        /// Open the window and apply a random preset (not the last one applied) from the folder chosen in the window (every folder when it shows All presets)
+        /// Apply the preset before the last one applied, in the same folder as next
+        function previous(): void { root.ask("previous", "") }
+        /// Apply a random preset, not the last one applied, from the same folder as next
         function random(): void { root.ask("random", "") }
-        /// The names of the presets, one per line, as the window read them the last time it was open
+        /// Bring back the look from before the last preset applied
+        function undo(): void { root.ask("undo", "") }
+        /// The names of the presets, one per line, as they were last read
         function list(): string { return PresetIndex.readNames().join("\n") }
     }
 }

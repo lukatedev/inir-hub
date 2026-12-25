@@ -7,4 +7,5 @@ MaterialSymbol {
     text: name
     iconSize: Math.round(PrSkin.body * 1.25)
     color: PrSkin.text
+    Accessible.ignored: true
 }

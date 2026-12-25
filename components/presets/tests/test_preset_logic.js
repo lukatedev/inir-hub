@@ -315,6 +315,63 @@ const tests = {
     }
 };
 
+const X = logicModule.exports;
+Object.assign(tests, {
+    "changes is empty when the preset is what is on"() {
+        const look = makeLook({ iris: { bar: { position: "top" } } }, { family: "iris", wallpaper: { path: "/w.png" } });
+        const preset = filterLook(look, ["family", "bar", "wallpaper"]);
+        assert.equal(X.changes(look, preset, preset.presetGroups, true).length, 0);
+    },
+    "changes lists what is set, unset and different, by group"() {
+        const now = makeLook({ iris: { bar: { position: "top", height: 40 } } }, { family: "ii", wallpaper: { path: "/a.png" } });
+        const preset = { ...makeLook({ iris: { bar: { position: "left", glass: true } } }, { family: "iris", wallpaper: { path: "/b.png" } }), presetGroups: ["family", "bar", "wallpaper"] };
+        const rows = X.changes(now, preset, preset.presetGroups, true);
+        const by = text => rows.find(r => r.text === text);
+        assert.deepEqual([by("iris.bar.position").from, by("iris.bar.position").to], ["top", "left"]);
+        assert.equal(by("iris.bar.glass").from, undefined);
+        assert.equal(by("iris.bar.height").to, undefined);
+        assert.equal(by("family").to, "iris");
+        assert.deepEqual(X.countByGroup(rows), { family: 1, wallpaper: 1, bar: 3 });
+        assert.equal(X.changes(now, preset, preset.presetGroups, false).some(r => r.text === "wallpaper"), false);
+    },
+    "the swatch and pin travel with an update but not to the desktop"() {
+        const look = makeLook({ iris: { bar: { height: 1 } } }, { family: "iris" });
+        const swatch = { back: "#000000", surface: "#111111", text: "#ffffff", accent: "#ff0000", second: "#00ff00", third: "#0000ff" }; // literal: sample colours for the test
+        const preset = { ...filterLook(look, ["bar"]), presetSwatch: swatch, presetPinned: true };
+        const updated = mergeUpdate(preset, look, ["bar"], []);
+        assert.deepEqual(updated.presetSwatch, swatch);
+        assert.equal(updated.presetPinned, true);
+        const sent = overlay(look, preset, ["bar"]);
+        assert.equal("presetSwatch" in sent || "presetPinned" in sent, false);
+    },
+    "a swatch needs six colours"() {
+        const palette = { m3background: "#000000", m3surfaceContainer: "#111111", m3onSurface: "#ffffff", m3primary: "#ff0000", m3secondary: "#00ff00", m3tertiary: "#0000ff" }; // literal: sample colours for the test
+        assert.equal(X.swatchFrom(palette).accent, "#ff0000"); // literal: sample colours for the test
+        assert.equal(X.swatchFrom({ ...palette, m3primary: "red" }), null);
+        assert.equal(X.swatchFrom(null), null);
+        assert.equal(X.savedSwatch({ presetSwatch: { back: "#000000" } }), null); // literal: sample colours for the test
+    },
+    "edges follows each family"() {
+        assert.deepEqual(X.edges(makeLook({}, { family: "iris" })), { bar: "top", dock: "bottom" });
+        assert.deepEqual(X.edges(makeLook({ iris: { bar: { position: "left" }, dock: { enable: false } } }, { family: "iris" })), { bar: "left", dock: "" });
+        assert.deepEqual(X.edges(makeLook({ material: { bar: { vertical: true, bottom: true }, dock: { enable: true } } }, { family: "ii" })), { bar: "right", dock: "bottom" });
+        assert.deepEqual(X.edges(makeLook({}, { family: "waffle" })), { bar: "bottom", dock: "" });
+        assert.deepEqual(X.edges({}), { bar: "top", dock: "" });
+    },
+    "shareable drops everything that names home"() {
+        const preset = { ...makeLook({ iris: { bar: { height: 3 }, lock: { image: "/home/a/me.png" } }, background: { list: ["file:///home/a/x"] } }, { wallpaper: { path: "/home/a/w.png" } }), presetGroups: ["bar"], presetPinned: true };
+        const out = X.shareable(preset, "/home/a");
+        assert.equal(JSON.stringify(out.preset).includes("/home/a"), false);
+        assert.equal(out.preset.config.iris.bar.height, 3);
+        assert.deepEqual(out.left.sort(), ["background.list", "iris.lock.image", "wallpaper"]);
+        assert.equal(preset.wallpaper.path, "/home/a/w.png");
+    },
+    "fontsOf lists each family once"() {
+        assert.deepEqual(X.fontsOf(makeLook({ appearance: { typography: { mainFont: "Inter", titleFont: "Inter", scale: 1 } } })), ["Inter"]);
+        assert.deepEqual(X.fontsOf({}), []);
+    }
+});
+
 for (const [name, test] of Object.entries(tests)) {
     test();
     console.log(`PASS ${name}`);
