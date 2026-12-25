@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 import catalog_index
@@ -139,6 +140,12 @@ class TestCliBridge(unittest.TestCase):
         self.assertFalse(cli_bridge.is_safe_https("https://localhost/video"))
         self.assertFalse(cli_bridge.is_safe_https("https://127.0.0.1/video"))
         self.assertTrue(cli_bridge.is_safe_https("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+
+    def test_mov_cli_gets_the_title_as_the_query(self):
+        with mock.patch.object(cli_bridge.shutil, "which", lambda name: "/bin/" + name if name in ("mov-cli", "foot") else None), \
+                mock.patch.object(cli_bridge.subprocess, "Popen") as popen:
+            cli_bridge.launch_optional_cli("mov-cli", "Sita Sings the Blues", "mpv")
+        self.assertEqual(popen.call_args.args[0], ["/bin/foot", "-e", "/bin/mov-cli", "--player", "mpv", "--", "Sita Sings the Blues"])
 
 
 if __name__ == "__main__":

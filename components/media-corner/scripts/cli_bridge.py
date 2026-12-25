@@ -141,7 +141,7 @@ def launch_optional_cli(cli_id: str, query: str, player: str) -> dict:
     elif cli_id == "ani-cli-mx":
         cmd = [binary, clean_query]
     else:
-        cmd = [binary, "-s", clean_query]
+        cmd = [binary, "--player", chosen_player, "--", clean_query]
 
     # Launch detached in a terminal if available, since community CLIs are interactive pickers
     term = None
